@@ -115,6 +115,7 @@ export interface FilterDef {
   id: string
   description: string // e.g. "Ha", "L-Extreme"
   position?: number // filter wheel slot, 1-based
+  astrobinId?: number // this filter's number in AstroBin's equipment database, for CSV export
   dateAdded: string
   retiredAt?: string
 }
