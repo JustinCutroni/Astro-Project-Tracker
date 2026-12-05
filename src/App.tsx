@@ -7,6 +7,7 @@ import { Projects } from './pages/Projects'
 import { ImportProject } from './pages/ImportProject'
 import { ProjectForm } from './pages/ProjectForm'
 import { ProjectDetail } from './pages/ProjectDetail'
+import { AstrobinExport } from './pages/AstrobinExport'
 import { SessionForm } from './pages/SessionForm'
 import { SessionDetail } from './pages/SessionDetail'
 import { CopySession } from './pages/CopySession'
@@ -39,6 +40,7 @@ function App() {
           <Route path="/projects/import" element={<ImportProject />} />
           <Route path="/projects/:id" element={<ProjectDetail />} />
           <Route path="/projects/:id/edit" element={<ProjectForm />} />
+          <Route path="/projects/:id/astrobin" element={<AstrobinExport />} />
           <Route path="/projects/:projectId/sessions/new" element={<SessionForm />} />
           <Route path="/projects/:projectId/sessions/:sessionId" element={<SessionDetail />} />
           <Route
