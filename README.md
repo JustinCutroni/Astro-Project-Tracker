@@ -281,6 +281,33 @@ equipment names ("Equipment (from AstroBin)"), the image's centre and field of
 view, and the acquisition table. The centre is kept as text for now, ready for
 future planning tools.
 
+## Exporting to AstroBin
+
+**Export to AstroBin** on a project page builds the CSV that AstroBin's
+[acquisition import](https://welcome.astrobin.com/importing-acquisitions-from-csv/)
+accepts. Tap **Copy CSV**, then in AstroBin edit your image, open
+Acquisition, choose to import from CSV and paste. It works offline.
+
+AstroBin identifies filters by number, not name. Put each filter's number
+from AstroBin's equipment database in **Settings > Filters > AstroBin ID**
+(once per filter; it applies to past sessions too). Filters without one are
+exported with a blank filter column, and the export screen names them.
+
+What's in the file:
+
+- Only captured light frames; batches still in Planning are left out.
+- One row per night and set of light settings (filter, exposure, gain,
+  binning, temperature), adding batches that match.
+- Calibration counts from the same session: flats and flat darks matched by
+  filter, darks by exposure length, bias on every row. Two rows that share a
+  set of flats both show its count. Calibration logged in a separate session
+  with no matching light frames isn't included.
+- `sensorCooling` is the batch's temperature converted to whole °C.
+- ISO, f-number, Bortle, SQM, seeing and air temperature aren't recorded by
+  the app, so they aren't exported.
+- Values that can't be used (an odd binning, a bad date) are left blank, and
+  light batches with no count or exposure are left out; the screen says so.
+
 ## Night mode
 
 The moon icon in the header switches to a monochrome red palette (black
@@ -336,7 +363,7 @@ deployment, where that env var is unset.
   aren't captured time yet), plus the plan import (reading the pasted
   plan, splitting the title into target and project name, matching filter
   names, laying filters out over nights, and building the project, sessions and
-  frame batches).
+  frame batches), and the AstroBin CSV export.
 - `npm run test:rules` - checks `firestore.rules` against the local
   Firestore emulator: you can read/write only your own `users/<uid>/...`
   data, and signed-out visitors and other accounts get nothing. Needs the
