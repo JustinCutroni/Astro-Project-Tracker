@@ -6,6 +6,7 @@ import { useGearUsage } from '../../lib/gear'
 import { CatalogList } from '../../components/settings/CatalogList'
 import { FormActions } from '../../components/settings/FormActions'
 import { numToField, sortedFilters } from '../../components/settings/helpers'
+import { parseAstrobinId } from '../../lib/astrobinCsv'
 
 export function FiltersTab() {
   const filters = sortedFilters(useCollection<FilterDef>('filters'))
@@ -13,27 +14,32 @@ export function FiltersTab() {
   const [editing, setEditing] = useState<FilterDef | null>(null)
   const [description, setDescription] = useState('')
   const [position, setPosition] = useState('')
+  const [astrobinId, setAstrobinId] = useState('')
+  const astrobinIdInvalid = astrobinId.trim() !== '' && parseAstrobinId(astrobinId) === undefined
 
   function reset() {
     setEditing(null)
     setDescription('')
     setPosition('')
+    setAstrobinId('')
   }
 
   function startEdit(f: FilterDef) {
     setEditing(f)
     setDescription(f.description)
     setPosition(numToField(f.position))
+    setAstrobinId(numToField(f.astrobinId))
   }
 
   async function add(e: React.FormEvent) {
     e.preventDefault()
-    if (!description.trim()) return
+    if (!description.trim() || astrobinIdInvalid) return
     await putDoc<FilterDef>('filters', {
       ...editing,
       id: editing?.id ?? newId(),
       description: description.trim(),
       position: position && Number(position) >= 1 ? Math.min(7, Math.floor(Number(position))) : undefined,
+      astrobinId: parseAstrobinId(astrobinId),
       dateAdded: editing?.dateAdded ?? nowIso(),
     })
     reset()
@@ -65,8 +71,24 @@ export function FiltersTab() {
               placeholder="e.g. 1"
             />
           </div>
+          <div className="form-field field-pixel">
+            <label htmlFor="astrobinId">AstroBin ID</label>
+            <input
+              id="astrobinId"
+              value={astrobinId}
+              onChange={(e) => setAstrobinId(e.target.value)}
+              inputMode="numeric"
+              placeholder="optional"
+              aria-invalid={astrobinIdInvalid}
+            />
+          </div>
           <FormActions editing={!!editing} onCancel={reset} />
         </form>
+        <div className="muted">
+          {astrobinIdInvalid
+            ? 'AstroBin ID must be a whole number, e.g. the one in the filter’s AstroBin page address.'
+            : 'AstroBin ID is the number in the filter’s page address in AstroBin’s equipment database. It is used for CSV export.'}
+        </div>
       </div>
       <CatalogList
         name="filters"
@@ -77,6 +99,7 @@ export function FiltersTab() {
         renderItem={(f) => (
           <>
             {f.description} {f.position !== undefined && <span className="muted">(position {f.position})</span>}
+            {f.astrobinId !== undefined && <span className="muted"> · AstroBin {f.astrobinId}</span>}
           </>
         )}
       />
