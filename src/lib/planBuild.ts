@@ -120,10 +120,10 @@ export function nightDates(existing: string[], nights: number, start: string): s
 
 const isFromAstroBin = (plan: ProjectPlan) => /(^|\/\/|\.)astrobin\.com(\/|$)/i.test(plan.source ?? '')
 
-// Everything a plan said, kept in the project notes: the title as given, where
+// Everything a plan said, kept in the project's inspiration: the title as given, where
 // it came from, and the equipment names (equipment is only recorded here, never
 // matched to the gear catalog).
-export function planNotes(plan: ProjectPlan): string {
+export function planInspiration(plan: ProjectPlan): string {
   const fromAstroBin = isFromAstroBin(plan)
   const lines = [fromAstroBin ? 'Imported from AstroBin' : 'Imported plan']
   lines.push(`Title: ${plan.target}`)
@@ -173,7 +173,7 @@ export function buildPlan({ plan, target, projectName, filterIds, nights, dates,
     projectName: projectName.trim() || undefined,
     status: 'planning',
     goalHours: plan.goalHours,
-    notes: planNotes(plan),
+    inspiration: planInspiration(plan),
     createdAt: now,
     updatedAt: now,
   }

@@ -9,6 +9,7 @@ import { StatusBadge } from '../components/StatusBadge'
 import { sortFilters } from '../lib/filters'
 import { frameFilterName, optionLabel, selectable, useGearCatalog } from '../lib/gear'
 import { GearList } from '../components/GearList'
+import { TextCard } from '../components/TextCard'
 import {
   FRAME_TYPES,
   STATUSES,
@@ -143,6 +144,8 @@ export function SessionDetail() {
           retiredIds={retiredIds}
         />
       )}
+
+      {project?.targetInfo?.trim() && <TextCard title="Target info" text={project.targetInfo.trim()} />}
 
       {(session.filePath || session.notes) && (
         <div className="card">

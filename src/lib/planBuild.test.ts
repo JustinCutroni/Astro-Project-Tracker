@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { buildPlan, hoursPerNightFrom, nightDates, planNights, planNotes, splitSubs } from './planBuild'
+import { buildPlan, hoursPerNightFrom, nightDates, planNights, planInspiration, splitSubs } from './planBuild'
 import { integrationMinutesForFrames } from '../types/models'
 import type { GearCatalog } from './gear'
 import type { PlanFilterRow, ProjectPlan } from './planParse'
@@ -176,9 +176,9 @@ describe('nightDates', () => {
   })
 })
 
-describe('planNotes', () => {
+describe('planInspiration', () => {
   it('records the title, source, equipment names and acquisition table, marked as from AstroBin', () => {
-    expect(planNotes(plan)).toBe(
+    expect(planInspiration(plan)).toBe(
       [
         'Imported from AstroBin',
         'Title: M31 - Andromeda Galaxy',
@@ -194,13 +194,13 @@ describe('planNotes', () => {
 
   it('recognises AstroBin links in their different forms', () => {
     for (const source of ['https://app.astrobin.com/i/abc123', 'http://astrobin.com/abc123', 'https://AstroBin.com/x']) {
-      expect(planNotes({ ...plan, source })).toMatch(/^Imported from AstroBin\n/)
+      expect(planInspiration({ ...plan, source })).toMatch(/^Imported from AstroBin\n/)
     }
   })
 
   it('does not call a plan AstroBin just because the word appears', () => {
     for (const source of ['https://example.com/astrobin.com/1', 'https://notastrobin.com/1', undefined]) {
-      const notes = planNotes({ ...plan, source })
+      const notes = planInspiration({ ...plan, source })
       expect(notes).toMatch(/^Imported plan\n/)
       expect(notes).toContain('Equipment: ASI2600MM Pro')
       expect(notes).not.toContain('from AstroBin')
@@ -208,7 +208,7 @@ describe('planNotes', () => {
   })
 
   it('writes the centre and field of view the way star charts do', () => {
-    const notes = planNotes({
+    const notes = planInspiration({
       ...plan,
       coordinates: { raHours: 5.5861, decDegrees: -5.1769 },
       fieldDegrees: { width: 3.15, height: 2.16 },
@@ -218,22 +218,23 @@ describe('planNotes', () => {
   })
 
   it('leaves out what the plan did not say', () => {
-    const notes = planNotes({ target: 'M42', equipment: {}, filters: [{ filter: 'L', subs: 1, exposureSeconds: 60 }] })
+    const notes = planInspiration({ target: 'M42', equipment: {}, filters: [{ filter: 'L', subs: 1, exposureSeconds: 60 }] })
     expect(notes).not.toMatch(/Source|Equipment|Centre|Field of view/)
   })
 })
 
 describe('buildPlan', () => {
-  it('creates a planning project that carries the plan details in its notes', () => {
+  it('creates a planning project that carries the plan details in its inspiration', () => {
     const { project } = buildPlan(input)
     expect(project).toMatchObject({ goalHours: '25', status: 'planning' })
-    expect(project.notes).toBe(planNotes(plan))
+    expect(project.inspiration).toBe(planInspiration(plan))
+    expect(project.notes).toBeUndefined()
   })
 
   it('uses the target and project name the user settled on, not the plan title', () => {
     const { project } = buildPlan({ ...input, target: '  NGC 1333  ', projectName: '  Dusty region  ' })
     expect(project).toMatchObject({ target: 'NGC 1333', projectName: 'Dusty region' })
-    expect(project.notes).toContain('Title: M31 - Andromeda Galaxy')
+    expect(project.inspiration).toContain('Title: M31 - Andromeda Galaxy')
   })
 
   it('leaves the project name unset when it is blank', () => {

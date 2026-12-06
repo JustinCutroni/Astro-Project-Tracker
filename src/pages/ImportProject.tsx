@@ -6,7 +6,7 @@ import { formatMinutes, today } from '../lib/format'
 import { selectable, useGearCatalog } from '../lib/gear'
 import { nowIso } from '../lib/ids'
 import { useKnownLocations } from '../lib/locations'
-import { MAX_NIGHTS, buildPlan, hoursPerNightFrom, nightDates, planNights, planNotes } from '../lib/planBuild'
+import { MAX_NIGHTS, buildPlan, hoursPerNightFrom, nightDates, planNights, planInspiration } from '../lib/planBuild'
 import { matchFilter } from '../lib/planMatch'
 import { PLAN_PROMPT, SKILL_PROMPT, parsePlan, type ProjectPlan } from '../lib/planParse'
 import { splitTitle } from '../lib/planTitle'
@@ -157,7 +157,7 @@ export function ImportProject() {
           <div className="card">
             <h3>3. Check the plan</h3>
             <pre className="muted" style={{ whiteSpace: 'pre-wrap', margin: 0, fontFamily: 'inherit' }}>
-              {`${plan.goalHours ? `Goal ${plan.goalHours}h\n` : ''}${planNotes(plan)}`}
+              {`${plan.goalHours ? `Goal ${plan.goalHours}h\n` : ''}${planInspiration(plan)}`}
             </pre>
           </div>
 

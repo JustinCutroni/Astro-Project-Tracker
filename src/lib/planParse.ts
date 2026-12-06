@@ -10,7 +10,7 @@ export interface PlanFilterRow {
 export interface ProjectPlan {
   target: string
   goalHours?: string
-  source?: string // e.g. an AstroBin link; kept in the project notes
+  source?: string // e.g. an AstroBin link; kept in the project's inspiration
   coordinates?: { raHours: number; decDegrees: number } // centre of the image
   fieldDegrees?: { width: number; height: number } // how much sky the image covers
   equipment: { camera?: string; telescope?: string; mount?: string }

@@ -19,6 +19,8 @@ import {
   type SessionLog,
 } from '../types/models'
 import { sortFilters } from '../lib/filters'
+import { projectInspiration } from '../lib/projectInspiration'
+import { TextCard } from '../components/TextCard'
 
 export function ProjectDetail() {
   const { id } = useParams()
@@ -32,6 +34,7 @@ export function ProjectDetail() {
   if (!project || !sessions || !frames || !filtersRaw) return null
   const filters = sortFilters(filtersRaw)
 
+  const inspiration = projectInspiration(project)
   const sortedSessions = [...sessions].sort((a, b) => b.date.localeCompare(a.date))
   const totalMinutes = integrationMinutesForFrames(frames)
   // Only past/today sessions count as a "capture" - a session scheduled
@@ -131,13 +134,8 @@ export function ProjectDetail() {
         </div>
       )}
 
-      {project.notes && (
-        <div className="card">
-          <div className="muted" style={{ whiteSpace: 'pre-wrap' }}>
-            {project.notes}
-          </div>
-        </div>
-      )}
+      {project.targetInfo?.trim() && <TextCard title="Target info" text={project.targetInfo.trim()} />}
+      {inspiration && <TextCard title="Inspiration" text={inspiration} />}
 
       <div className="muted" style={{ marginBottom: '0.75rem' }}>
         Created {formatDate(project.createdAt)}

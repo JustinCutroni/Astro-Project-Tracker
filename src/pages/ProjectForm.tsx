@@ -6,6 +6,7 @@ import { STATUSES, type Project, type Session, type Status } from '../types/mode
 import { STATUS_LABEL } from '../lib/status'
 import { earliestStatus, statusRank } from '../lib/statusSync'
 import { formatTarget, searchTargets } from '../lib/targetSearch'
+import { projectInspiration } from '../lib/projectInspiration'
 
 export function ProjectForm() {
   const { id } = useParams()
@@ -19,7 +20,8 @@ export function ProjectForm() {
   const [projectName, setProjectName] = useState('')
   const [status, setStatus] = useState<Status>('planning')
   const [goalHours, setGoalHours] = useState('')
-  const [notes, setNotes] = useState('')
+  const [targetInfo, setTargetInfo] = useState('')
+  const [inspiration, setInspiration] = useState('')
   const [loaded, setLoaded] = useState(false)
   const [showTargetSuggestions, setShowTargetSuggestions] = useState(false)
   const targetSuggestions = showTargetSuggestions ? searchTargets(target) : []
@@ -29,7 +31,9 @@ export function ProjectForm() {
     setProjectName(existing.projectName || '')
     setStatus(existing.status)
     setGoalHours(existing.goalHours || '')
-    setNotes(existing.notes || '')
+    setTargetInfo(existing.targetInfo || '')
+    // Older projects' notes start out here, and move for good on save.
+    setInspiration(projectInspiration(existing))
     setLoaded(true)
   }
 
@@ -50,7 +54,9 @@ export function ProjectForm() {
       projectName: projectName.trim() || undefined,
       status,
       goalHours: goalHours.trim() || undefined,
-      notes: notes.trim() || undefined,
+      targetInfo: targetInfo.trim() || undefined,
+      inspiration: inspiration.trim() || undefined,
+      notes: undefined, // legacy field: its text is now part of inspiration
       updatedAt: nowIso(),
     }
 
@@ -145,8 +151,24 @@ export function ProjectForm() {
         </div>
 
         <div className="form-field">
-          <label htmlFor="notes">Notes</label>
-          <textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <label htmlFor="targetInfo">Target info</label>
+          <textarea
+            id="targetInfo"
+            placeholder={'Paste the ASIAIR target export, e.g.\nName,RA,DEC,Angle\nIC 1805|IC 1805,02h 44m 14s,+61° 01′ 25″,313.7'}
+            value={targetInfo}
+            onChange={(e) => setTargetInfo(e.target.value)}
+            spellCheck={false}
+          />
+          <div className="muted">The coordinates and framing every session uses. Kept exactly as pasted.</div>
+        </div>
+        <div className="form-field">
+          <label htmlFor="inspiration">Inspiration</label>
+          <textarea
+            id="inspiration"
+            placeholder="Paste details of an image you like, e.g. from AstroBin"
+            value={inspiration}
+            onChange={(e) => setInspiration(e.target.value)}
+          />
         </div>
         <div className="form-actions">
           <button type="submit" className="btn btn-primary btn-block">

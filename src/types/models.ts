@@ -19,6 +19,14 @@ export interface Project {
   target: string // e.g. "M31 - Andromeda Galaxy"
   status: Status
   goalHours?: string // free text, e.g. "20+" (matches source app's text field)
+  // The framing every session shoots: pasted as-is from the ASIAIR target
+  // export (name, RA, DEC, angle). Kept exactly as pasted.
+  targetInfo?: string
+  // Images that inspired the project, e.g. text pasted from AstroBin.
+  inspiration?: string
+  // Legacy single notes field. Shown as inspiration (see
+  // lib/projectInspiration.ts) and moved into it the next time the project is
+  // saved. Nothing writes it any more.
   notes?: string
   // Equipment lives on sessions, not here: a project can use a different rig
   // from one night to the next.
