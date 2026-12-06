@@ -37,6 +37,10 @@ so the two can be reconciled or synced later without another reshape:
   - **Inspiration** — images that inspired the project, e.g. the text AstroBin
     gives you for an image. Links in it are clickable.
 
+  A project can also carry an **AstroBin link** to the finished image. Only
+  full `http(s)://` addresses are accepted. Once set, it shows as **View on
+  AstroBin** on the project page and next to the project in Complete lists.
+
   Projects made before these fields existed had a single **Notes** field. Its
   text shows under Inspiration, and moves there for good the next time the
   project is saved. Nothing is deleted.
@@ -60,6 +64,26 @@ so the two can be reconciled or synced later without another reshape:
   project also shows days since its last capture and a progress bar toward
   its goal hours (again, Light frames only), so you can see what's stalled
   and what's close to done at a glance.
+
+## Projects on the dashboard and Projects page
+
+Projects are shown in three groups, each with only what it needs:
+
+- **Active** (Capturing, Transferring or Processing) - the full card: days
+  since last capture, captured vs. planned time, and the pipeline progress
+  bar. The dashboard's "Active projects" count means these.
+- **Planning** - just the name, A-Z on the dashboard. Nothing's captured yet,
+  so there's no progress to show.
+- **Complete** - final stats on one line: total integration time (Light
+  frames only) and nights captured (separate session dates up to today), plus
+  an AstroBin button when the project has a link. The dashboard shows the 5
+  most recently updated, with **See all** opening the Projects page on
+  Complete.
+
+The **Projects** page has the same groups, plus buttons to show All, Active,
+Planning or Complete, and a **Sort by** menu: Recently updated (the default),
+Name A-Z (M8 before M31), Most integration time, or Most recent capture. The
+choice is kept in the page address, so Back returns to the same view.
 
 ## Status
 
@@ -346,7 +370,7 @@ Rough order, biased toward what's cheapest to run:
 1. **Planning tools** — target visibility windows, moon-phase-aware
    scheduling, and a backlog of "up next" targets.
 2. **Publishing links** — richer tracking of where/when a finished image
-   was published (AstroBin, etc.).
+   was published (beyond the single AstroBin link).
 
 ## Tech stack
 
@@ -375,7 +399,8 @@ deployment, where that env var is unset.
   aren't captured time yet), plus the plan import (reading the pasted
   plan, splitting the title into target and project name, matching filter
   names, laying filters out over nights, and building the project, sessions and
-  frame batches), and the AstroBin CSV export.
+  frame batches), the AstroBin CSV export, and how projects are grouped,
+  totalled (nights captured, integration time) and sorted in lists.
 - `npm run test:rules` - checks `firestore.rules` against the local
   Firestore emulator: you can read/write only your own `users/<uid>/...`
   data, and signed-out visitors and other accounts get nothing. Needs the

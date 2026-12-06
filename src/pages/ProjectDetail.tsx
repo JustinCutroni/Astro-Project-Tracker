@@ -149,6 +149,11 @@ export function ProjectDetail() {
         <Link to={`/projects/${project.id}/astrobin`} className="btn">
           Export to AstroBin
         </Link>
+        {project.astrobinUrl && (
+          <a href={project.astrobinUrl} className="btn" target="_blank" rel="noopener noreferrer">
+            View on AstroBin
+          </a>
+        )}
         <button className="btn btn-danger" onClick={handleDelete}>
           Delete
         </button>
