@@ -25,6 +25,10 @@ export interface AstrobinCsv {
   csv: string
   rowCount: number
   warnings: string[]
+  // Names of the filters used whose catalog entry has no AstroBin ID, so their
+  // rows go out with a blank filter. Kept apart from `warnings` so the page can
+  // point the user to where they fix it.
+  missingAstrobinIds: string[]
 }
 
 // One line of the CSV. `undefined` means the cell is left blank.
@@ -77,6 +81,14 @@ function validDuration(seconds: number): number | undefined {
   return rounded >= 0.0001 && rounded <= 999999.9999 ? rounded : undefined
 }
 
+// AstroBin sets no range for gain. This one keeps it a plain decimal: a huge
+// or infinite value would otherwise be written as "1e+21" or "Infinity".
+function validGain(gain: number): number | undefined {
+  if (!Number.isFinite(gain)) return undefined
+  const rounded = round(gain, 2)
+  return Math.abs(rounded) <= 999999.99 ? rounded : undefined
+}
+
 // "2x2" (or "2") becomes 2. AstroBin only knows square binning from 1 to 4.
 function binningFrom(text: string): number | undefined {
   const match = /^([1-4])(?:\s*[x×]\s*\1)?$/i.exec(text.trim())
@@ -124,10 +136,14 @@ export function buildAstrobinCsv(sessions: Session[], frames: Frame[], filters: 
         blanked.add('Some binning values are not 1x1 to 4x4 and were left blank.')
       }
 
-      const gain = Number.isFinite(light.gain) ? round(light.gain!, 2) : undefined
+      const gain = light.gain == null ? undefined : validGain(light.gain)
+      if (light.gain != null && gain === undefined) {
+        blanked.add('Some gain values are out of range and were left blank.')
+      }
 
-      const sensorCooling = light.tempF === undefined ? undefined : celsiusFrom(light.tempF)
-      if (light.tempF !== undefined && sensorCooling === undefined) {
+      // `== null`: a stored null means no temperature was logged, same as missing.
+      const sensorCooling = light.tempF == null ? undefined : celsiusFrom(light.tempF)
+      if (light.tempF != null && sensorCooling === undefined) {
         blanked.add('Some temperatures are out of range and were left blank.')
       }
 
@@ -184,9 +200,6 @@ export function buildAstrobinCsv(sessions: Session[], frames: Frame[], filters: 
   )
 
   const warnings = [...blanked]
-  if (missingIds.size > 0) {
-    warnings.push(`No AstroBin ID for: ${[...missingIds].sort().join(', ')}. The filter column is blank for those rows. Add IDs under Settings > Filters.`)
-  }
   if (skipped > 0) {
     warnings.push(`${skipped} light batch${skipped === 1 ? '' : 'es'} left out: no usable frame count or exposure.`)
   }
@@ -195,6 +208,7 @@ export function buildAstrobinCsv(sessions: Session[], frames: Frame[], filters: 
     csv: [COLUMNS.join(','), ...sorted.map(toLine)].join('\n'),
     rowCount: sorted.length,
     warnings,
+    missingAstrobinIds: [...missingIds].sort(),
   }
 }
 

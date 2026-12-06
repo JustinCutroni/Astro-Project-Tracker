@@ -15,7 +15,7 @@ export function AstrobinExport() {
   const [copy, setCopy] = useState<{ csv: string; ok: boolean }>()
 
   if (!project || !sessions || !frames || !filters) return null
-  const { csv, rowCount, warnings } = buildAstrobinCsv(sessions, frames, filters)
+  const { csv, rowCount, warnings, missingAstrobinIds } = buildAstrobinCsv(sessions, frames, filters)
 
   async function handleCopy() {
     try {
@@ -34,6 +34,19 @@ export function AstrobinExport() {
       <div className="page-header">
         <h2>Export to AstroBin</h2>
       </div>
+
+      {missingAstrobinIds.length > 0 && (
+        <div className="card" role="note">
+          <strong>
+            {missingAstrobinIds.length === 1 ? 'This filter has' : 'These filters have'} no AstroBin ID:{' '}
+            {missingAstrobinIds.join(', ')}
+          </strong>
+          <p className="muted">
+            Their rows are exported with the filter left blank, so AstroBin won’t know which filter you used.{' '}
+            <Link to="/settings?tab=filters">Add AstroBin IDs in Settings &rsaquo; Filters</Link>
+          </p>
+        </div>
+      )}
 
       {warnings.length > 0 && (
         <div className="card">

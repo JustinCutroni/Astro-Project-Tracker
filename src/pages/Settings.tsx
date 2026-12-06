@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { signOutUser, useAuthUser } from '../firebase/auth'
 import { THEME_CHOICES } from '../lib/theme'
 import { useTheme } from '../lib/useTheme'
@@ -19,7 +20,9 @@ const TABS = [
 type Tab = (typeof TABS)[number]['id']
 
 export function Settings() {
-  const [tab, setTab] = useState<Tab>('cameras')
+  // Other pages can open a tab directly, e.g. /settings?tab=filters.
+  const [params] = useSearchParams()
+  const [tab, setTab] = useState<Tab>(() => TABS.find((t) => t.id === params.get('tab'))?.id ?? 'cameras')
   const { user } = useAuthUser()
   const [theme, setTheme] = useTheme()
 
