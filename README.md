@@ -27,7 +27,19 @@ so the two can be reconciled or synced later without another reshape:
 
 - **Projects** — a target (e.g. "M31 - Andromeda Galaxy"), goal
   hours, and a status (see **Status** below). A project has no equipment of its own - that belongs to each
-  session.
+  session. Two free-text fields, each kept exactly as pasted:
+  - **Target info** — the framing every session shoots, pasted from the
+    ASIAIR target export (`Name,RA,DEC,Angle`). It shows on the project and on
+    each of its sessions. Use the export rather than a session log: the export
+    gives J2000 coordinates (what catalogs and AstroBin use) and always has the
+    angle, while the log gives today's (JNow) coordinates and only mentions the
+    angle when the rotator turns.
+  - **Inspiration** — images that inspired the project, e.g. the text AstroBin
+    gives you for an image. Links in it are clickable.
+
+  Projects made before these fields existed had a single **Notes** field. Its
+  text shows under Inspiration, and moves there for good the next time the
+  project is saved. Nothing is deleted.
 - **Sessions** — one entry per night/outing, under a project: date,
   location, the equipment used (mount, telescope, camera and filters), a file path (where that night's raw files live), notes, and its
   own status.
@@ -274,8 +286,8 @@ Because everything is Planning, none of it counts toward integration time
 until you capture it.
 
 Equipment in a plan is **not** matched to your gear catalog and nothing is
-attached to the sessions; the names go into the project notes only. The notes
-open with "Imported from AstroBin" when the source link is an AstroBin one
+attached to the sessions; the names go into the project's Inspiration only.
+It opens with "Imported from AstroBin" when the source link is an AstroBin one
 ("Imported plan" otherwise), then the original title, the source link, the
 equipment names ("Equipment (from AstroBin)"), the image's centre and field of
 view, and the acquisition table. The centre is kept as text for now, ready for
