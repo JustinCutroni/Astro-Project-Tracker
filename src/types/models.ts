@@ -24,6 +24,9 @@ export interface Project {
   targetInfo?: string
   // Images that inspired the project, e.g. text pasted from AstroBin.
   inspiration?: string
+  // Link to the finished image on AstroBin, shown once the project is done.
+  // Always an http(s) address (see lib/links.ts webUrl).
+  astrobinUrl?: string
   // Legacy single notes field. Shown as inspiration (see
   // lib/projectInspiration.ts) and moved into it the next time the project is
   // saved. Nothing writes it any more.

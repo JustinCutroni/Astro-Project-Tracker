@@ -7,6 +7,7 @@ import { STATUS_LABEL } from '../lib/status'
 import { earliestStatus, statusRank } from '../lib/statusSync'
 import { formatTarget, searchTargets } from '../lib/targetSearch'
 import { projectInspiration } from '../lib/projectInspiration'
+import { webUrl } from '../lib/links'
 
 export function ProjectForm() {
   const { id } = useParams()
@@ -22,6 +23,8 @@ export function ProjectForm() {
   const [goalHours, setGoalHours] = useState('')
   const [targetInfo, setTargetInfo] = useState('')
   const [inspiration, setInspiration] = useState('')
+  const [astrobinUrl, setAstrobinUrl] = useState('')
+  const [astrobinUrlError, setAstrobinUrlError] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [showTargetSuggestions, setShowTargetSuggestions] = useState(false)
   const targetSuggestions = showTargetSuggestions ? searchTargets(target) : []
@@ -34,6 +37,7 @@ export function ProjectForm() {
     setTargetInfo(existing.targetInfo || '')
     // Older projects' notes start out here, and move for good on save.
     setInspiration(projectInspiration(existing))
+    setAstrobinUrl(existing.astrobinUrl || '')
     setLoaded(true)
   }
 
@@ -48,6 +52,11 @@ export function ProjectForm() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!target.trim()) return
+    const cleanAstrobinUrl = webUrl(astrobinUrl)
+    if (astrobinUrl.trim() && !cleanAstrobinUrl) {
+      setAstrobinUrlError(true)
+      return
+    }
 
     const base = {
       target: target.trim(),
@@ -56,6 +65,7 @@ export function ProjectForm() {
       goalHours: goalHours.trim() || undefined,
       targetInfo: targetInfo.trim() || undefined,
       inspiration: inspiration.trim() || undefined,
+      astrobinUrl: cleanAstrobinUrl,
       notes: undefined, // legacy field: its text is now part of inspiration
       updatedAt: nowIso(),
     }
@@ -169,6 +179,27 @@ export function ProjectForm() {
             value={inspiration}
             onChange={(e) => setInspiration(e.target.value)}
           />
+        </div>
+        <div className="form-field">
+          <label htmlFor="astrobinUrl">AstroBin link</label>
+          <input
+            id="astrobinUrl"
+            type="url"
+            inputMode="url"
+            placeholder="https://app.astrobin.com/i/..."
+            value={astrobinUrl}
+            onChange={(e) => {
+              setAstrobinUrl(e.target.value)
+              setAstrobinUrlError(false)
+            }}
+            aria-invalid={astrobinUrlError}
+            aria-describedby="astrobinUrlHelp"
+          />
+          <div className="muted" id="astrobinUrlHelp">
+            {astrobinUrlError
+              ? 'Enter a full web address starting with https://'
+              : 'Where the finished image is published. Shown with the project once it is complete.'}
+          </div>
         </div>
         <div className="form-actions">
           <button type="submit" className="btn btn-primary btn-block">

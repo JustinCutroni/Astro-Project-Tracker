@@ -1,17 +1,15 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useCollection } from '../firebase/firestoreDb'
-import { PipelineProgress } from '../components/PipelineProgress'
-import { StatusBadge } from '../components/StatusBadge'
-import { daysSince, formatMinutes, relativeDayLabel, today } from '../lib/format'
-import { pipelineProgress, STATUS_DOT, STATUS_LABEL } from '../lib/status'
-import {
-  integrationMinutesForFrames,
-  plannedIntegrationMinutesForFrames,
-  type Frame,
-  type Project,
-  type Session,
-} from '../types/models'
+import { ActiveProjectCard } from '../components/ActiveProjectCard'
+import { CompleteProjectList } from '../components/CompleteProjectList'
+import { PlanningProjectList } from '../components/PlanningProjectList'
+import { formatMinutes, relativeDayLabel, today } from '../lib/format'
+import { projectGroup, projectStats, sortProjects } from '../lib/projectGroups'
+import { integrationMinutesForFrames, type Frame, type Project, type Session } from '../types/models'
+
+// Finished projects only need a glance here; the Projects page has them all.
+const COMPLETE_SHOWN = 5
 
 export function Dashboard() {
   const navigate = useNavigate()
@@ -22,11 +20,19 @@ export function Dashboard() {
 
   if (!projects || !sessions || !frames) return null
 
-  const activeProjects = projects.filter(
-    (p) => p.status !== 'complete',
-  )
-  const totalMinutes = integrationMinutesForFrames(frames)
   const todayDate = today()
+  const stats = new Map(projects.map((p) => [p.id, projectStats(p.id, sessions, frames, todayDate)]))
+  const sorted = sortProjects(projects, stats, 'updated')
+  const inProgressProjects = sorted.filter((p) => projectGroup(p.status) === 'active')
+  const planningProjects = sortProjects(
+    sorted.filter((p) => projectGroup(p.status) === 'planning'),
+    stats,
+    'name',
+  )
+  const completeProjects = sorted.filter((p) => projectGroup(p.status) === 'complete')
+  // Anything not finished can still get a session tonight.
+  const plannableProjects = [...inProgressProjects, ...planningProjects]
+  const totalMinutes = integrationMinutesForFrames(frames)
 
   const tonightSessions = sessions.filter((s) => s.date === todayDate)
   const upcomingSessions = [...sessions]
@@ -88,7 +94,7 @@ export function Dashboard() {
         </div>
       )}
 
-      {tonightSessions.length === 0 && activeProjects.length > 0 && (
+      {tonightSessions.length === 0 && plannableProjects.length > 0 && (
         <div className="card">
           <div className="card-title-row">
             <h3>Tonight</h3>
@@ -105,7 +111,7 @@ export function Dashboard() {
                 onChange={(e) => setPlanProjectId(e.target.value)}
               >
                 <option value="">Choose a project</option>
-                {activeProjects.map((p) => (
+                {plannableProjects.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.projectName || p.target}
                   </option>
@@ -126,7 +132,7 @@ export function Dashboard() {
 
       <div className="stat-grid">
         <div className="stat-box">
-          <div className="value">{activeProjects.length}</div>
+          <div className="value">{inProgressProjects.length}</div>
           <div className="label">Active projects</div>
         </div>
         <div className="stat-box">
@@ -144,7 +150,7 @@ export function Dashboard() {
       </div>
 
       <div className="page-header">
-        <h2>Active projects</h2>
+        <h2>Projects</h2>
         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
           <Link to="/projects" className="muted">
             See all
@@ -155,9 +161,9 @@ export function Dashboard() {
         </div>
       </div>
 
-      {activeProjects.length === 0 && (
+      {projects.length === 0 && (
         <div className="empty-state">
-          No active projects yet.
+          No projects yet.
           <br />
           <Link to="/projects/new" className="btn btn-primary" style={{ marginTop: '1rem' }}>
             Start a project
@@ -165,49 +171,37 @@ export function Dashboard() {
         </div>
       )}
 
-      {activeProjects.map((project) => {
-        const projectSessions = sessions.filter((s) => s.projectId === project.id)
-        // Only past/today sessions count as a "capture" - a session
-        // scheduled for next week isn't one yet, and would otherwise show
-        // up as a negative "days since".
-        const lastCaptureDate = projectSessions
-          .map((s) => s.date)
-          .filter((d) => d <= todayDate)
-          .sort()
-          .at(-1)
-        const projectFrames = frames.filter((f) => f.projectId === project.id)
-        const capturedMinutes = integrationMinutesForFrames(projectFrames)
-        const plannedMinutes = plannedIntegrationMinutesForFrames(projectFrames)
-        const percentDone =
-          plannedMinutes > 0
-            ? Math.min(100, Math.round((capturedMinutes / plannedMinutes) * 100))
-            : undefined
-        const overall = pipelineProgress(project, projectFrames)
+      {inProgressProjects.length > 0 && (
+        <div className="section-header">
+          <h3>Active</h3>
+        </div>
+      )}
+      {inProgressProjects.map((project) => (
+        <ActiveProjectCard key={project.id} project={project} stats={stats.get(project.id)!} frames={frames} />
+      ))}
 
-        return (
-          <Link to={`/projects/${project.id}`} className="card-link" key={project.id}>
-            <div className="card">
-              <div className="card-title-row">
-                <h3>{project.projectName || project.target}</h3>
-                <StatusBadge
-                  label={STATUS_LABEL[project.status]}
-                  dot={STATUS_DOT[project.status]}
-                />
-              </div>
-              <div className="muted">
-                {lastCaptureDate
-                  ? `${daysSince(lastCaptureDate)} day${daysSince(lastCaptureDate) === 1 ? '' : 's'} since last capture`
-                  : 'No sessions yet'}
-              </div>
-              <div className="muted" style={{ marginTop: '0.4rem' }}>
-                {formatMinutes(capturedMinutes)} captured / {formatMinutes(plannedMinutes)} planned
-                {percentDone !== undefined ? ` · ${percentDone}% captured` : ''}
-              </div>
-              <PipelineProgress percent={overall} status={project.status} />
-            </div>
-          </Link>
-        )
-      })}
+      {planningProjects.length > 0 && (
+        <>
+          <div className="section-header">
+            <h3>Planning</h3>
+          </div>
+          <PlanningProjectList projects={planningProjects} />
+        </>
+      )}
+
+      {completeProjects.length > 0 && (
+        <>
+          <div className="section-header">
+            <h3>Complete</h3>
+            {completeProjects.length > COMPLETE_SHOWN && (
+              <Link to="/projects?show=complete" className="muted">
+                See all {completeProjects.length}
+              </Link>
+            )}
+          </div>
+          <CompleteProjectList projects={completeProjects.slice(0, COMPLETE_SHOWN)} stats={stats} />
+        </>
+      )}
 
       {upcomingSessions.length > 0 && (
         <>

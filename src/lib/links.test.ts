@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { splitLinks } from './links'
+import { splitLinks, webUrl } from './links'
 
 describe('splitLinks', () => {
   it('returns plain text unchanged', () => {
@@ -33,5 +33,26 @@ describe('splitLinks', () => {
 
   it('never turns other schemes into links', () => {
     expect(splitLinks('javascript:alert(1) data:text/html,x').every((p) => !p.href)).toBe(true)
+  })
+})
+
+describe('webUrl', () => {
+  it('accepts an AstroBin link and trims spaces', () => {
+    expect(webUrl('  https://app.astrobin.com/i/aei8jy  ')).toBe('https://app.astrobin.com/i/aei8jy')
+  })
+
+  it('returns nothing for empty text', () => {
+    expect(webUrl('')).toBeUndefined()
+    expect(webUrl('   ')).toBeUndefined()
+  })
+
+  it('turns away text that is not a web link', () => {
+    expect(webUrl('astrobin.com/i/abc')).toBeUndefined()
+    expect(webUrl('not a link')).toBeUndefined()
+  })
+
+  it('turns away links that could run script', () => {
+    expect(webUrl('javascript:alert(1)')).toBeUndefined()
+    expect(webUrl('data:text/html,<script>alert(1)</script>')).toBeUndefined()
   })
 })

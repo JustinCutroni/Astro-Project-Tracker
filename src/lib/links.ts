@@ -23,3 +23,18 @@ export function splitLinks(text: string): TextPiece[] {
   if (last < text.length) pieces.push({ text: text.slice(last) })
   return pieces
 }
+
+// A typed-in web address, tidied up, or undefined if it isn't a usable
+// http(s) link. Anything else (javascript:, mailto:, plain words) is turned
+// away so a saved link can never run script when tapped.
+export function webUrl(text: string): string | undefined {
+  const trimmed = text.trim()
+  if (!trimmed) return undefined
+  let url: URL
+  try {
+    url = new URL(trimmed)
+  } catch {
+    return undefined
+  }
+  return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : undefined
+}
