@@ -1002,3 +1002,12 @@ a.list-item {
     white-space: nowrap;
   }
 }
+
+/* Pasted text on a card (inspiration, target info): capped so a long paste
+   scrolls inside the card rather than making the page very long. */
+.text-card-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 16rem;
+  overflow-y: auto;
+}

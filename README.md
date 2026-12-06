@@ -37,6 +37,9 @@ so the two can be reconciled or synced later without another reshape:
   - **Inspiration** — images that inspired the project, e.g. the text AstroBin
     gives you for an image. Links in it are clickable.
 
+  On the project page, long Target info or Inspiration text scrolls inside its
+  card instead of stretching the page.
+
   A project can also carry an **AstroBin link** to the finished image. Only
   full `http(s)://` addresses are accepted. Once set, it shows as **View on
   AstroBin** on the project page and next to the project in Complete lists.
