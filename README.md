@@ -327,7 +327,8 @@ Acquisition, choose to import from CSV and paste. It works offline.
 AstroBin identifies filters by number, not name. Put each filter's number
 from AstroBin's equipment database in **Settings > Filters > AstroBin ID**
 (once per filter; it applies to past sessions too). Filters without one are
-exported with a blank filter column, and the export screen names them.
+exported with a blank filter column. The export screen names them, with a
+link straight to **Settings > Filters**.
 
 What's in the file:
 
@@ -341,7 +342,8 @@ What's in the file:
 - `sensorCooling` is the batch's temperature converted to whole °C.
 - ISO, f-number, Bortle, SQM, seeing and air temperature aren't recorded by
   the app, so they aren't exported.
-- Values that can't be used (an odd binning, a bad date) are left blank, and
+- Values that can't be used (an odd binning, a bad date, a gain beyond
+  ±999,999.99) are left blank, and
   light batches with no count or exposure are left out; the screen says so.
 
 ## Night mode

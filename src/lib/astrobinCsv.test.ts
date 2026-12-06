@@ -46,6 +46,7 @@ describe('buildAstrobinCsv', () => {
       csv: `${HEADER}\n2026-11-14,111,60,300,1,100,-10,,,,`,
       rowCount: 1,
       warnings: [],
+      missingAstrobinIds: [],
     })
   })
 
@@ -60,7 +61,7 @@ describe('buildAstrobinCsv', () => {
 
   it('gives an empty result when nothing has been captured', () => {
     const result = buildAstrobinCsv(night, [frame('s1', { status: 'planning' })], filters)
-    expect(result).toEqual({ csv: HEADER, rowCount: 0, warnings: [] })
+    expect(result).toEqual({ csv: HEADER, rowCount: 0, warnings: [], missingAstrobinIds: [] })
   })
 
   it('adds together batches with the same night and settings', () => {
@@ -113,7 +114,124 @@ describe('buildAstrobinCsv', () => {
     ]
     const result = buildAstrobinCsv(night, frames, filters)
     expect(result.csv.split('\n').slice(1)).toEqual(['2026-11-14,,10,300,,,,,,,', '2026-11-14,,10,300,,,,,,,'])
-    expect(result.warnings).toEqual(['No AstroBin ID for: L, Old Ha. The filter column is blank for those rows. Add IDs under Settings > Filters.'])
+    expect(result.missingAstrobinIds).toEqual(['L', 'Old Ha'])
+    expect(result.warnings).toEqual([])
+  })
+
+  it('names each filter without an ID once, sorted, and never one that was skipped or has no filter', () => {
+    const frames = [
+      frame('s1', { filterId: 'l', filterName: 'L' }),
+      frame('s1', { filterId: 'l', filterName: 'L', exposureSeconds: 60 }),
+      frame('s1', { filterId: 'gone', filterName: undefined }),
+      frame('s1', { filterId: 'other', filterName: 'Zeta', count: 0 }),
+      frame('s1', { filterId: undefined, filterName: undefined }),
+      frame('s1', { filterId: 'ha' }),
+    ]
+    expect(buildAstrobinCsv(night, frames, filters).missingAstrobinIds).toEqual(['L', 'Unknown filter'])
+  })
+
+  it('reports no missing IDs when every filter used has one', () => {
+    const frames = [frame('s1'), frame('s1', { filterId: 'oiii', filterName: 'OIII' })]
+    expect(buildAstrobinCsv(night, frames, filters).missingAstrobinIds).toEqual([])
+  })
+
+  it('uses the filter catalog’s current AstroBin ID, ignoring a zero or non-number ID', () => {
+    const odd: FilterDef[] = [
+      { id: 'ha', description: 'Ha', astrobinId: 0, dateAdded: '' },
+      { id: 'oiii', description: 'OIII', astrobinId: '222' as unknown as number, dateAdded: '' },
+    ]
+    const frames = [frame('s1'), frame('s1', { filterId: 'oiii', filterName: 'OIII' })]
+    const result = buildAstrobinCsv(night, frames, odd)
+    expect(result.csv.split('\n').slice(1)).toEqual(['2026-11-14,,10,300,,,,,,,', '2026-11-14,,10,300,,,,,,,'])
+    expect(result.missingAstrobinIds).toEqual(['Ha', 'OIII'])
+  })
+
+  it('keeps several filters on the same night as separate rows, sorted by filter name', () => {
+    const frames = [
+      frame('s1', { filterId: 'oiii', filterName: 'OIII', count: 3 }),
+      frame('s1', { count: 4 }),
+      frame('s1', { filterId: 'l', filterName: 'L', count: 5 }),
+    ]
+    expect(rows(night, frames)).toEqual([
+      '2026-11-14,111,4,300,,,,,,,',
+      '2026-11-14,,5,300,,,,,,,',
+      '2026-11-14,222,3,300,,,,,,,',
+    ])
+  })
+
+  it('never adds two filters together, even when neither has an AstroBin ID', () => {
+    const frames = [frame('s1', { filterId: 'l', filterName: 'L' }), frame('s1', { filterId: 'gone', filterName: 'R' })]
+    expect(rows(night, frames)).toEqual(['2026-11-14,,10,300,,,,,,,', '2026-11-14,,10,300,,,,,,,'])
+  })
+
+  it('writes nothing for sessions with no subs, or only calibration frames', () => {
+    const sessions = [session('s1', '2026-11-14'), session('s2', '2026-11-15'), session('s3', '2026-11-16')]
+    const frames = [frame('s2', { frameType: 'flat', count: 20 }), frame('s2', { frameType: 'bias', count: 50 })]
+    expect(buildAstrobinCsv(sessions, frames, filters)).toEqual({
+      csv: HEADER,
+      rowCount: 0,
+      warnings: [],
+      missingAstrobinIds: [],
+    })
+  })
+
+  it('gives an empty result with no sessions at all', () => {
+    expect(buildAstrobinCsv([], [frame('s1')], filters).csv).toBe(HEADER)
+  })
+
+  it('writes dates exactly as YYYY-MM-DD, with no time zone shift', () => {
+    const sessions = [session('s1', '2026-12-31'), session('s2', '2024-02-29'), session('s3', '2026-01-01')]
+    const frames = [frame('s1'), frame('s2'), frame('s3')]
+    expect(rows(sessions, frames).map((line) => line.split(',')[0])).toEqual(['2024-02-29', '2026-01-01', '2026-12-31'])
+  })
+
+  it.each([
+    ['a time on the end', '2026-11-14T22:00:00Z'],
+    ['US order', '11/14/2026'],
+    ['no leading zeros', '2026-1-5'],
+    ['a day that does not exist', '2025-02-29'],
+    ['a blank', ''],
+    ['nothing at all', undefined],
+  ])('blanks a date with %s and says so', (_label, date) => {
+    const result = buildAstrobinCsv([session('s1', date as string)], [frame('s1')], filters)
+    expect(result.csv).toBe(`${HEADER}\n,111,10,300,,,,,,,`)
+    expect(result.warnings).toEqual(['Some dates are missing or invalid and were left blank.'])
+  })
+
+  it('does not add together sessions whose dates are both blank', () => {
+    const sessions = [session('s1', ''), session('s2', '')]
+    expect(rows(sessions, [frame('s1'), frame('s2')])).toEqual([',111,10,300,,,,,,,', ',111,10,300,,,,,,,'])
+  })
+
+  it('never writes text, quotes, commas or line breaks from user data into the CSV', () => {
+    const nasty: FilterDef[] = [{ id: 'x', description: '=HYPERLINK("evil"),\n"Ha"', astrobinId: 7, dateAdded: '' }]
+    const frames = [
+      frame('s1', {
+        filterId: 'x',
+        filterName: 'Ha, "quoted"\n🌌',
+        binning: '2x2\n,3',
+        notes: 'a,b\n"c"',
+        offset: '=1+1',
+      }),
+    ]
+    const result = buildAstrobinCsv([session('s1', '2026-11-14\n,1')], frames, nasty)
+    const lines = result.csv.split('\n')
+    expect(lines).toEqual([HEADER, ',7,10,300,,,,,,,'])
+    for (const line of lines) expect(line).toMatch(/^[a-zA-Z0-9.,-]*$/)
+  })
+
+  it('writes gain as a plain number and blanks one too large to be real', () => {
+    const frames = [frame('s1', { gain: 1e21 }), frame('s1', { gain: Number.MAX_VALUE, exposureSeconds: 60 })]
+    const result = buildAstrobinCsv(night, frames, filters)
+    expect(result.csv.split('\n').slice(1)).toEqual(['2026-11-14,111,10,60,,,,,,,', '2026-11-14,111,10,300,,,,,,,'])
+    expect(result.warnings).toEqual(['Some gain values are out of range and were left blank.'])
+  })
+
+  it('treats a stored null like a missing value, without a warning', () => {
+    const empty = { gain: null, tempF: null, binning: null, filterName: null } as unknown as Partial<Frame>
+    const result = buildAstrobinCsv(night, [frame('s1', empty)], filters)
+    expect(result.csv).toBe(`${HEADER}\n2026-11-14,111,10,300,,,,,,,`)
+    expect(result.warnings).toEqual([])
   })
 
   it('skips light batches without a usable count or exposure, and says so', () => {
@@ -136,6 +254,7 @@ describe('buildAstrobinCsv', () => {
     expect(result.warnings).toEqual([
       'Some dates are missing or invalid and were left blank.',
       'Some binning values are not 1x1 to 4x4 and were left blank.',
+      'Some gain values are out of range and were left blank.',
       'Some temperatures are out of range and were left blank.',
     ])
   })
