@@ -5,16 +5,15 @@ import { downloadSessionLog, formatBytes, saveSessionLog } from '../lib/logStore
 import { formatDate, formatMinutes } from '../lib/format'
 import { STATUS_DOT, STATUS_LABEL, FRAME_TYPE_LABEL } from '../lib/status'
 import { changeSessionStatus } from '../lib/statusSync'
-import { StatusBadge } from '../components/StatusBadge'
 import { sortFilters } from '../lib/filters'
-import { frameFilterName, optionLabel, selectable, useGearCatalog } from '../lib/gear'
+import { optionLabel, selectable, useGearCatalog } from '../lib/gear'
 import { GearList } from '../components/GearList'
 import { TextCard } from '../components/TextCard'
+import { FrameTable } from '../components/FrameTable'
 import {
   FRAME_TYPES,
   STATUSES,
   integrationMinutesForFrames,
-  totalExposureSeconds,
   type FilterDef,
   type Frame,
   type FrameType,
@@ -259,34 +258,15 @@ export function SessionDetail() {
         <div className="empty-state">No frames match this filter.</div>
       )}
 
-      {visibleFrames.map((frame) => {
-        const filterName = frameFilterName(frame, filters)
-        return (
-          <Link
-            to={`/projects/${projectId}/sessions/${session.id}/frames/${frame.id}`}
-            className="card-link"
-            key={frame.id}
-          >
-            <div className="card">
-              <div className="card-title-row">
-                <h3>
-                  {FRAME_TYPE_LABEL[frame.frameType]}
-                  {filterName ? ` · ${filterName}` : ''}
-                </h3>
-                <StatusBadge
-                  label={STATUS_LABEL[frame.status]}
-                  dot={STATUS_DOT[frame.status]}
-                />
-              </div>
-              <div className="muted">
-                {frame.count} &times; {frame.exposureSeconds}s
-                {frame.binning ? ` · Bin ${frame.binning}` : ''}
-                {` · ${formatMinutes(totalExposureSeconds(frame) / 60)}`}
-              </div>
-            </div>
-          </Link>
-        )
-      })}
+      {visibleFrames.length > 0 && (
+        <div className="card frame-table-card">
+          <FrameTable
+            frames={visibleFrames}
+            filters={filters}
+            frameLink={(frame) => `/projects/${projectId}/sessions/${session.id}/frames/${frame.id}`}
+          />
+        </div>
+      )}
 
       <Link
         to={`/projects/${projectId}/sessions/${session.id}/frames/new`}
