@@ -1011,3 +1011,38 @@ a.list-item {
   max-height: 16rem;
   overflow-y: auto;
 }
+
+/* Select mode on a table: the bar with the count and actions, the checkbox
+   column, and the highlight on ticked rows. */
+.selection-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.selection-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.data-table .select-cell {
+  width: 1px;
+  padding-right: 0;
+}
+
+.data-table .select-cell input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  cursor: pointer;
+  accent-color: var(--accent);
+}
+
+.data-table tbody tr.selected,
+.data-table tbody tr.selected:hover {
+  background: var(--accent-soft);
+}

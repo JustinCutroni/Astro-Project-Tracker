@@ -10,6 +10,10 @@ import { optionLabel, selectable, useGearCatalog } from '../lib/gear'
 import { GearList } from '../components/GearList'
 import { TextCard } from '../components/TextCard'
 import { FrameTable } from '../components/FrameTable'
+import { SelectionBar } from '../components/TableSelection'
+import { deleteFrames } from '../lib/deleteRecords'
+import { deleteFramesPrompt } from '../lib/deletePrompts'
+import { allSelected, selectedAmong, toggleAll, toggleId } from '../lib/selection'
 import {
   FRAME_TYPES,
   STATUSES,
@@ -40,6 +44,9 @@ export function SessionDetail() {
   const [sortBy, setSortBy] = useState<SortBy>('type')
   const [logError, setLogError] = useState<string>()
   const [logBusy, setLogBusy] = useState(false)
+  // Ticked frame batches; null when the table isn't in select mode.
+  const [selected, setSelected] = useState<Set<string> | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   if (!session || !frames || !filtersRaw || !projectId) return null
   const filters = sortFilters(filtersRaw)
@@ -95,6 +102,21 @@ export function SessionDetail() {
       if (sortBy === 'filter') return filterRank(a) - filterRank(b) || typeRank(a) - typeRank(b)
       return typeRank(a) - typeRank(b) || filterRank(a) - filterRank(b)
     })
+
+  const visibleIds = visibleFrames.map((f) => f.id)
+  const toDelete = selected ? selectedAmong(selected, visibleIds) : []
+
+  async function handleDeleteSelected() {
+    if (!session || !projectId || toDelete.length === 0 || deleting) return
+    if (!confirm(deleteFramesPrompt(toDelete.length))) return
+    setDeleting(true)
+    try {
+      await deleteFrames(projectId, session.id, toDelete)
+      setSelected(null)
+    } finally {
+      setDeleting(false)
+    }
+  }
 
   return (
     <div>
@@ -206,6 +228,11 @@ export function SessionDetail() {
 
       <div className="page-header" style={{ marginTop: '1.5rem' }}>
         <h2>Frames</h2>
+        {!selected && visibleFrames.length > 0 && (
+          <button type="button" className="btn btn-sm" onClick={() => setSelected(new Set())}>
+            Select
+          </button>
+        )}
       </div>
 
       {frames.length === 0 && <div className="empty-state">No frames logged for this session yet.</div>}
@@ -260,10 +287,28 @@ export function SessionDetail() {
 
       {visibleFrames.length > 0 && (
         <div className="card table-card">
+          {selected && (
+            <SelectionBar
+              count={toDelete.length}
+              busy={deleting}
+              onDelete={handleDeleteSelected}
+              onCancel={() => setSelected(null)}
+            />
+          )}
           <FrameTable
             frames={visibleFrames}
             filters={filters}
             frameLink={(frame) => `/projects/${projectId}/sessions/${session.id}/frames/${frame.id}`}
+            selection={
+              selected
+                ? {
+                    selected,
+                    allSelected: allSelected(selected, visibleIds),
+                    onToggle: (id) => setSelected(toggleId(selected, id)),
+                    onToggleAll: () => setSelected(toggleAll(selected, visibleIds)),
+                  }
+                : undefined
+            }
           />
         </div>
       )}
