@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { signOutUser, useAuthUser } from '../firebase/auth'
 import { THEME_CHOICES } from '../lib/theme'
 import { useTheme } from '../lib/useTheme'
+import { DataExportCard } from '../components/DataExportCard'
 import { CamerasTab } from './settings/CamerasTab'
 import { TelescopesTab } from './settings/TelescopesTab'
 import { MountsTab } from './settings/MountsTab'
@@ -58,6 +59,8 @@ export function Settings() {
           </label>
         ))}
       </fieldset>
+
+      <DataExportCard />
 
       <div className="tabs">
         {TABS.map((t) => (

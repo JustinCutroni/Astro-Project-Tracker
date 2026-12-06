@@ -346,6 +346,24 @@ What's in the file:
   ±999,999.99) are left blank, and
   light batches with no count or exposure are left out; the screen says so.
 
+## Downloading all your data
+
+**Settings > Download CSV** saves every project, session and frame batch as
+one CSV file (`astro-project-tracker-<date>.csv`) for a backup or for working
+with the data in a spreadsheet. It works offline. To use it in Google Sheets,
+choose File > Import > Upload.
+
+- One row per frame batch, with its session and project repeated on each row,
+  so the file sorts, filters and pivots cleanly. A session with no batches or
+  a project with no sessions still gets its own row.
+- Gear is the copy saved with each session (mount, telescope, camera), and the
+  filter is the name the batch was logged with.
+- **Integration (min)** follows the app's rule: captured light frames only.
+  **Total exposure (min)** is every batch's count times exposure.
+- Text that a spreadsheet would treat as a formula (starting with `=`, `+`,
+  `-` or `@`) gets a leading apostrophe, so it can't run as one.
+- The gear catalog, locations and session log files aren't in the file.
+
 ## Night mode
 
 The moon icon in the header switches to a monochrome red palette (black
