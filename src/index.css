@@ -767,6 +767,17 @@ a.list-item {
   align-items: center;
 }
 
+.data-export {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.data-export .btn {
+  flex-shrink: 0;
+}
+
 .settings-form {
   margin-bottom: 1.5rem;
 }
