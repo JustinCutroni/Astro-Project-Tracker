@@ -259,7 +259,7 @@ export function SessionDetail() {
       )}
 
       {visibleFrames.length > 0 && (
-        <div className="card frame-table-card">
+        <div className="card table-card">
           <FrameTable
             frames={visibleFrames}
             filters={filters}

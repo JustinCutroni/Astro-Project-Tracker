@@ -21,6 +21,7 @@ import {
 import { sortFilters } from '../lib/filters'
 import { projectInspiration } from '../lib/projectInspiration'
 import { TextCard } from '../components/TextCard'
+import { SessionTable } from '../components/SessionTable'
 
 export function ProjectDetail() {
   const { id } = useParams()
@@ -167,32 +168,15 @@ export function ProjectDetail() {
         <div className="empty-state">No sessions logged yet.</div>
       )}
 
-      {sortedSessions.map((session) => {
-        const sessionFrames = frames.filter((f) => f.sessionId === session.id)
-        const minutes = integrationMinutesForFrames(sessionFrames)
-        return (
-          <Link
-            to={`/projects/${project.id}/sessions/${session.id}`}
-            className="card-link"
-            key={session.id}
-          >
-            <div className="card">
-              <div className="card-title-row">
-                <h3>{formatDate(session.date)}</h3>
-                <StatusBadge
-                  label={STATUS_LABEL[session.status]}
-                  dot={STATUS_DOT[session.status]}
-                />
-              </div>
-              <div className="muted">
-                {session.location || 'No location set'}
-                {sessionFrames.length > 0 &&
-                  ` · ${formatMinutes(minutes)} · ${sessionFrames.length} frame batch${sessionFrames.length > 1 ? 'es' : ''}`}
-              </div>
-            </div>
-          </Link>
-        )
-      })}
+      {sortedSessions.length > 0 && (
+        <div className="card table-card">
+          <SessionTable
+            sessions={sortedSessions}
+            frames={frames}
+            sessionLink={(session) => `/projects/${project.id}/sessions/${session.id}`}
+          />
+        </div>
+      )}
 
       <Link to={`/projects/${project.id}/sessions/new`} className="fab" aria-label="New session">
         +
