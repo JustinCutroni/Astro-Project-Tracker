@@ -20,7 +20,7 @@ export function FrameTable({
 
   return (
     <div className="table-scroll">
-      <table className="frame-table">
+      <table className="data-table">
         <thead>
           <tr>
             <th scope="col">Type / filter</th>
@@ -34,7 +34,7 @@ export function FrameTable({
         <tbody>
           {frames.map((frame) => (
             <tr key={frame.id} onClick={() => navigate(frameLink(frame))}>
-              <td className="batch-cell">
+              <td className="main-cell">
                 <Link to={frameLink(frame)} onClick={(e) => e.stopPropagation()}>
                   {FRAME_TYPE_LABEL[frame.frameType]}
                 </Link>

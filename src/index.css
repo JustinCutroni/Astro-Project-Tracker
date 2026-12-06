@@ -868,8 +868,9 @@ a.list-item {
   margin: 0;
 }
 
-/* Frame batches on the session page: one row per batch. */
-.frame-table-card {
+/* List tables (frame batches on a session, sessions on a project): one row
+   per item, the whole row opens it. */
+.table-card {
   padding: 0.5rem 0;
 }
 
@@ -877,67 +878,67 @@ a.list-item {
   overflow-x: auto;
 }
 
-.frame-table {
+.data-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.9375rem;
 }
 
-.frame-table th,
-.frame-table td {
+.data-table th,
+.data-table td {
   padding: 0.75rem 0.75rem;
   text-align: left;
   white-space: nowrap;
   border-bottom: 1px solid var(--line);
 }
 
-/* Filter names can be long ("Antlia 3nm Ha Pro 2\""): let them wrap rather
+/* The first column holds long text (filter names, locations): let it wrap rather
    than push the table off the screen. */
-.frame-table .batch-cell {
+.data-table .main-cell {
   white-space: normal;
   width: 100%;
 }
 
-.frame-table th:first-child,
-.frame-table td:first-child {
+.data-table th:first-child,
+.data-table td:first-child {
   padding-left: 1.25rem;
 }
 
-.frame-table th:last-child,
-.frame-table td:last-child {
+.data-table th:last-child,
+.data-table td:last-child {
   padding-right: 1.25rem;
 }
 
-.frame-table th {
+.data-table th {
   font-size: 0.8125rem;
   font-weight: 600;
   color: var(--ink-muted);
 }
 
-.frame-table tbody tr:last-child td {
+.data-table tbody tr:last-child td {
   border-bottom: none;
 }
 
-.frame-table tbody tr {
+.data-table tbody tr {
   cursor: pointer;
 }
 
-.frame-table tbody tr:hover {
+.data-table tbody tr:hover {
   background: var(--bg);
 }
 
-.frame-table td a {
+.data-table td a {
   color: inherit;
   font-weight: 600;
   text-decoration: none;
 }
 
-.frame-table td a:focus-visible {
+.data-table td a:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
-.frame-table .num {
+.data-table .num {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -962,22 +963,22 @@ a.list-item {
    table fits without sideways scrolling. The status text stays readable for
    screen readers. */
 @media (max-width: 520px) {
-  .frame-table .wide-only {
+  .data-table .wide-only {
     display: none;
   }
 
-  .frame-table th,
-  .frame-table td {
+  .data-table th,
+  .data-table td {
     padding: 0.625rem 0.5rem;
   }
 
-  .frame-table th:first-child,
-  .frame-table td:first-child {
+  .data-table th:first-child,
+  .data-table td:first-child {
     padding-left: 1rem;
   }
 
-  .frame-table th:last-child,
-  .frame-table td:last-child {
+  .data-table th:last-child,
+  .data-table td:last-child {
     padding-right: 1rem;
   }
 
