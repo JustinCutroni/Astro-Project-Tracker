@@ -12,9 +12,9 @@ import {
   effectiveReplacements,
   idsFromGear,
   remapFilterId,
-  useGearCatalog,
   type GearIds,
 } from '../lib/gear'
+import { useGearCatalog } from '../lib/useGear'
 import { GearFields } from '../components/GearFields'
 import type { FilterDef, Frame, Session } from '../types/models'
 

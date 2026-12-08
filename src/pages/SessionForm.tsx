@@ -4,7 +4,8 @@ import { bulkPut, putDoc, removeDoc, removeWhere, useCollection, useDocument } f
 import { newId, nowIso } from '../lib/ids'
 import { STATUSES, type Status, type Frame, type Project, type Session, type SessionLog } from '../types/models'
 import { STATUS_LABEL } from '../lib/status'
-import { cascadeStatus, rollUpProject } from '../lib/statusSync'
+import { cascadeStatus } from '../lib/statusRules'
+import { rollUpProject } from '../lib/statusSync'
 import { useKnownLocations } from '../lib/locations'
 import { today } from '../lib/format'
 import {
@@ -14,9 +15,9 @@ import {
   filtersEditable,
   idsFromGear,
   remapFilterId,
-  useGearCatalog,
   type GearIds,
 } from '../lib/gear'
+import { useGearCatalog } from '../lib/useGear'
 import { GearFields } from '../components/GearFields'
 
 export function SessionForm() {
