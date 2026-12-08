@@ -386,6 +386,16 @@ It's Starfront's own site shown in a frame, so it needs a connection (offline
 it says so, and loads by itself when you reconnect), and its look and text
 size are theirs; the app's Night mode doesn't tint it.
 
+## Claude connector
+
+A small server in `functions/` lets Claude read and update this data from a
+chat: log a session, add frame batches, update or complete a project, or ask
+how a target is going. It applies the same status, gear and integration rules
+as the app, has no delete tools, and only answers to you (a passphrase you set
+when connecting). It runs as a Firebase Cloud Function, which needs the
+Firebase **Blaze** plan. Setup steps are in
+[`functions/README.md`](functions/README.md).
+
 ## Roadmap
 
 Rough order, biased toward what's cheapest to run:
@@ -429,5 +439,8 @@ deployment, where that env var is unset.
   data, and signed-out visitors and other accounts get nothing. Needs the
   Firebase CLI (`npm install -g firebase-tools`) and Java; the first run
   downloads the emulator.
+
+- `npm run test:mcp` - tests for the Claude connector (see
+  `functions/README.md`), also against the local Firestore emulator.
 
 Any new Firestore collection needs a rules change and a matching test here.
