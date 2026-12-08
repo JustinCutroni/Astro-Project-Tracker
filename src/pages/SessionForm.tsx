@@ -4,7 +4,8 @@ import { bulkPut, putDoc, useCollection, useDocument } from '../firebase/firesto
 import { newId, nowIso } from '../lib/ids'
 import { STATUSES, type Status, type Frame, type Project, type Session } from '../types/models'
 import { STATUS_LABEL } from '../lib/status'
-import { cascadeStatus, rollUpProject } from '../lib/statusSync'
+import { cascadeStatus } from '../lib/statusRules'
+import { rollUpProject } from '../lib/statusSync'
 import { deleteSessions } from '../lib/deleteRecords'
 import { useKnownLocations } from '../lib/locations'
 import { today } from '../lib/format'
@@ -15,9 +16,9 @@ import {
   filtersEditable,
   idsFromGear,
   remapFilterId,
-  useGearCatalog,
   type GearIds,
 } from '../lib/gear'
+import { useGearCatalog } from '../lib/useGear'
 import { GearFields } from '../components/GearFields'
 
 export function SessionForm() {

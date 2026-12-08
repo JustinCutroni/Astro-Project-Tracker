@@ -1,6 +1,7 @@
 import { bulkMerge, bulkPut, getAllFromServer, getOne, getWhere, putDoc } from '../firebase/firestoreDb'
 import { nowIso } from './ids'
-import { STATUSES, type Frame, type Project, type Session, type Status } from '../types/models'
+import { cascadeStatus, rolledUpStatus } from './statusRules'
+import type { Frame, Project, Session, Status } from '../types/models'
 
 // Status flows two ways through project -> session -> frame:
 //
@@ -11,33 +12,9 @@ import { STATUSES, type Frame, type Project, type Session, type Status } from '.
 //   rollUpSession / rollUpProject). Up only ever moves forward - a session
 //   you've left planned (bad weather) or a freshly added planned batch holds
 //   its parent where it is rather than dragging it back.
-
-export function statusRank(status: Status): number {
-  return STATUSES.indexOf(status)
-}
-
-// The least-advanced status among the items, or undefined if there are none.
-export function earliestStatus(items: { status: Status }[]): Status | undefined {
-  return items.reduce<Status | undefined>(
-    (earliest, item) => (earliest === undefined || statusRank(item.status) < statusRank(earliest) ? item.status : earliest),
-    undefined,
-  )
-}
-
-// Children (a session's frames) that must change when their parent moves from
-// one status to another. Moving forward brings laggards up to the new status
-// and leaves any that are already ahead alone; moving backward pulls back
-// anything that's further along than the new status.
-export function cascadeStatus<T extends { status: Status; updatedAt: string }>(
-  children: T[],
-  from: Status,
-  to: Status,
-): T[] {
-  const forward = statusRank(to) > statusRank(from)
-  return children
-    .filter((c) => (forward ? statusRank(c.status) < statusRank(to) : statusRank(c.status) > statusRank(to)))
-    .map((c) => ({ ...c, status: to, updatedAt: nowIso() }))
-}
+//
+// The rules themselves are pure functions in statusRules.ts, shared with the
+// Claude connector (functions/); this file reads and writes the app's data.
 
 // Overlays just-made changes onto what was read, since writes are fire-and-
 // forget and a read right after one may not reflect it yet.
@@ -63,10 +40,10 @@ export async function rollUpSession(
     getOne<Session>('sessions', sessionId),
   ])
   if (!session) return
-  const earliest = earliestStatus(overlay(frames, put, removedIds))
-  if (earliest === undefined || statusRank(earliest) <= statusRank(session.status)) return
+  const next = rolledUpStatus(session.status, overlay(frames, put, removedIds))
+  if (!next) return
 
-  const advanced: Session = { ...session, status: earliest, updatedAt: nowIso() }
+  const advanced: Session = { ...session, status: next, updatedAt: nowIso() }
   await putDoc<Session>('sessions', advanced)
   await rollUpProject(projectId, { put: [advanced] })
 }
@@ -82,10 +59,10 @@ export async function rollUpProject(
     getOne<Project>('projects', projectId),
   ])
   if (!project) return
-  const earliest = earliestStatus(overlay(sessions, put, removedIds))
-  if (earliest === undefined || statusRank(earliest) <= statusRank(project.status)) return
+  const next = rolledUpStatus(project.status, overlay(sessions, put, removedIds))
+  if (!next) return
 
-  await putDoc<Project>('projects', { ...project, status: earliest, updatedAt: nowIso() })
+  await putDoc<Project>('projects', { ...project, status: next, updatedAt: nowIso() })
 }
 
 // Moves a session to a new status by hand: its frame batches follow (see
