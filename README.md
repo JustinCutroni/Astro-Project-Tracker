@@ -55,6 +55,13 @@ so the two can be reconciled or synced later without another reshape:
   count, exposure length, gain, offset, temperature, binning, a file path,
   and its own status (a new batch starts at its session's status). Deleting a project deletes all of its sessions
   and frames with it.
+- **Deleting several at once** — the Sessions table on a project and the
+  Frames table on a session each have a **Select** button. It adds a checkbox
+  to each row (tapping a row ticks it), a select-all box, and **Delete
+  selected**, which asks first and says how many go. Deleting sessions takes
+  their frame batches and logs with them. On the session page, only the
+  batches the current Type/Filter view shows can be deleted. Afterwards
+  statuses roll up as they do after a single delete (only ever forward).
 - **Cameras / Telescopes / Mounts / Filters / Locations** — manage your own
   gear, filter list, and imaging locations under Settings, so session
   setup is just picking from them. See **Gear and history** below for

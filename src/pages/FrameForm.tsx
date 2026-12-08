@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { bulkPut, getWhere, putDoc, removeDoc, useDocument } from '../firebase/firestoreDb'
+import { bulkPut, getWhere, putDoc, useDocument } from '../firebase/firestoreDb'
 import { newId, nowIso } from '../lib/ids'
 import { FRAME_TYPES, STATUSES, type Status, type Frame, type FrameType, type Session } from '../types/models'
 import { FRAME_TYPE_LABEL, STATUS_LABEL } from '../lib/status'
 import { rollUpSession } from '../lib/statusSync'
+import { deleteFrames } from '../lib/deleteRecords'
 import { extractFitsFrameInfo } from '../lib/fitsHeader'
 import { matchFilterCode } from '../lib/asiairFilenameParser'
 import { sessionFilterOptions } from '../lib/gear'
@@ -217,8 +218,7 @@ export function FrameForm() {
   async function handleDelete() {
     if (!existing) return
     if (!confirm('Delete this frame batch?')) return
-    await removeDoc('frames', existing.id)
-    await rollUpSession(sessionId!, projectId!, { removedIds: [existing.id] })
+    await deleteFrames(projectId!, sessionId!, [existing.id])
     navigate(`/projects/${projectId}/sessions/${sessionId}`)
   }
 

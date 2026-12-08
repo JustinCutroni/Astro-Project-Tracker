@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { removeDoc, removeWhere, useCollection, useDocument } from '../firebase/firestoreDb'
 import { PipelineProgress } from '../components/PipelineProgress'
@@ -22,6 +23,10 @@ import { sortFilters } from '../lib/filters'
 import { projectInspiration } from '../lib/projectInspiration'
 import { TextCard } from '../components/TextCard'
 import { SessionTable } from '../components/SessionTable'
+import { SelectionBar } from '../components/TableSelection'
+import { deleteSessions } from '../lib/deleteRecords'
+import { deleteSessionsPrompt } from '../lib/deletePrompts'
+import { allSelected, selectedAmong, toggleAll, toggleId } from '../lib/selection'
 
 export function ProjectDetail() {
   const { id } = useParams()
@@ -31,6 +36,9 @@ export function ProjectDetail() {
   const sessions = useCollection<Session>('sessions', { field: 'projectId', value: id })
   const frames = useCollection<Frame>('frames', { field: 'projectId', value: id })
   const filtersRaw = useCollection<FilterDef>('filters')
+  // Ticked sessions; null when the table isn't in select mode.
+  const [selected, setSelected] = useState<Set<string> | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   if (!project || !sessions || !frames || !filtersRaw) return null
   const filters = sortFilters(filtersRaw)
@@ -64,6 +72,22 @@ export function ProjectDetail() {
         name: frames.find((fr) => fr.filterId === id)?.filterName ?? 'Unknown filter',
       })),
   ].map((row) => ({ ...row, minutes: minutesByFilter.get(row.id)! }))
+
+  const sessionIds = sortedSessions.map((s) => s.id)
+  const toDelete = selected ? selectedAmong(selected, sessionIds) : []
+
+  async function handleDeleteSelected() {
+    if (!project || toDelete.length === 0 || deleting) return
+    const batchCount = frames!.filter((f) => toDelete.includes(f.sessionId)).length
+    if (!confirm(deleteSessionsPrompt(toDelete.length, batchCount))) return
+    setDeleting(true)
+    try {
+      await deleteSessions(project.id, toDelete)
+      setSelected(null)
+    } finally {
+      setDeleting(false)
+    }
+  }
 
   async function handleDelete() {
     if (!project) return
@@ -162,6 +186,11 @@ export function ProjectDetail() {
 
       <div className="page-header" style={{ marginTop: '1.5rem' }}>
         <h2>Sessions</h2>
+        {!selected && sortedSessions.length > 0 && (
+          <button type="button" className="btn btn-sm" onClick={() => setSelected(new Set())}>
+            Select
+          </button>
+        )}
       </div>
 
       {sortedSessions.length === 0 && (
@@ -170,10 +199,28 @@ export function ProjectDetail() {
 
       {sortedSessions.length > 0 && (
         <div className="card table-card">
+          {selected && (
+            <SelectionBar
+              count={toDelete.length}
+              busy={deleting}
+              onDelete={handleDeleteSelected}
+              onCancel={() => setSelected(null)}
+            />
+          )}
           <SessionTable
             sessions={sortedSessions}
             frames={frames}
             sessionLink={(session) => `/projects/${project.id}/sessions/${session.id}`}
+            selection={
+              selected
+                ? {
+                    selected,
+                    allSelected: allSelected(selected, sessionIds),
+                    onToggle: (id) => setSelected(toggleId(selected, id)),
+                    onToggleAll: () => setSelected(toggleAll(selected, sessionIds)),
+                  }
+                : undefined
+            }
           />
         </div>
       )}

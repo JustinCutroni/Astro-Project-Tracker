@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { bulkPut, putDoc, removeDoc, removeWhere, useCollection, useDocument } from '../firebase/firestoreDb'
+import { bulkPut, putDoc, useCollection, useDocument } from '../firebase/firestoreDb'
 import { newId, nowIso } from '../lib/ids'
-import { STATUSES, type Status, type Frame, type Project, type Session, type SessionLog } from '../types/models'
+import { STATUSES, type Status, type Frame, type Project, type Session } from '../types/models'
 import { STATUS_LABEL } from '../lib/status'
 import { cascadeStatus } from '../lib/statusRules'
 import { rollUpProject } from '../lib/statusSync'
+import { deleteSessions } from '../lib/deleteRecords'
 import { useKnownLocations } from '../lib/locations'
 import { today } from '../lib/format'
 import {
@@ -133,10 +134,7 @@ export function SessionForm() {
   async function handleDelete() {
     if (!existing) return
     if (!confirm('Delete this session and all its frames?')) return
-    await removeWhere<SessionLog>('sessionLogs', 'sessionId', existing.id)
-    await removeWhere<Frame>('frames', 'sessionId', existing.id)
-    await removeDoc('sessions', existing.id)
-    await rollUpProject(projectId!, { removedIds: [existing.id] })
+    await deleteSessions(projectId!, [existing.id])
     navigate(`/projects/${projectId}`)
   }
 
