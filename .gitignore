@@ -29,3 +29,8 @@ ui-debug.log
 *.njsproj
 *.sln
 *.sw?
+
+# Claude connector (functions/): build output and deploy-time settings
+functions/lib/
+functions/.env*
+functions/.secret.local

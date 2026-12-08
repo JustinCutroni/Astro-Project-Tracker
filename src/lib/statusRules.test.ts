@@ -1,10 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
-import { cascadeStatus, earliestStatus, statusRank } from './statusSync'
+import { describe, expect, it } from 'vitest'
+import { cascadeStatus, earliestStatus, maxProjectStatus, rolledUpStatus, statusRank } from './statusRules'
 import type { Status } from '../types/models'
-
-// The pure status rules live in the same file as the database writes; stub
-// the database module so these tests never start Firebase.
-vi.mock('../firebase/firestoreDb', () => ({}))
 
 const batch = (status: Status) => ({ status, updatedAt: '2020-01-01T00:00:00.000Z' })
 
@@ -49,5 +45,33 @@ describe('cascadeStatus', () => {
     const [changed] = cascadeStatus([original], 'planning', 'capturing')
     expect(original.status).toBe('planning')
     expect(changed.updatedAt).not.toBe('2020-01-01T00:00:00.000Z')
+  })
+})
+
+describe('rolledUpStatus', () => {
+  it('advances a parent to the least-advanced child once every child is past it', () => {
+    expect(rolledUpStatus('capturing', [batch('processing'), batch('transferring')])).toBe('transferring')
+  })
+
+  it('leaves the parent alone while any child is still at or behind it', () => {
+    expect(rolledUpStatus('capturing', [batch('complete'), batch('capturing')])).toBeUndefined()
+  })
+
+  it('never moves a parent backward', () => {
+    expect(rolledUpStatus('processing', [batch('planning')])).toBeUndefined()
+  })
+
+  it('leaves a parent with no children alone', () => {
+    expect(rolledUpStatus('planning', [])).toBeUndefined()
+  })
+})
+
+describe('maxProjectStatus', () => {
+  it('caps a project at its least-advanced session', () => {
+    expect(maxProjectStatus([batch('processing'), batch('capturing')])).toBe('capturing')
+  })
+
+  it('allows any status when the project has no sessions', () => {
+    expect(maxProjectStatus([])).toBe('complete')
   })
 })
