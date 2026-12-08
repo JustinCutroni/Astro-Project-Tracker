@@ -27,9 +27,7 @@
         ".git",
         "firebase-debug.log",
         "firebase-debug.*.log",
-        "*.local",
-        "src",
-        "test"
+        "*.local"
       ],
       "predeploy": [
         "npm --prefix functions run build"
