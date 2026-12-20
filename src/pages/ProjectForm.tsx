@@ -4,7 +4,7 @@ import { putDoc, useCollection, useDocument } from '../firebase/firestoreDb'
 import { newId, nowIso } from '../lib/ids'
 import { STATUSES, type Project, type Session, type Status } from '../types/models'
 import { STATUS_LABEL } from '../lib/status'
-import { earliestStatus, statusRank } from '../lib/statusRules'
+import { maxProjectStatus, statusRank } from '../lib/statusRules'
 import { formatTarget, searchTargets } from '../lib/targetSearch'
 import { projectInspiration } from '../lib/projectInspiration'
 import { webUrl } from '../lib/links'
@@ -43,11 +43,10 @@ export function ProjectForm() {
 
   if (isEdit && !existing) return null
 
-  // A project can't be moved ahead of its least-advanced session; it advances
-  // by itself once they all catch up. With no sessions there's nothing to wait
-  // on. Going backward, or staying where it is, is always allowed.
-  const earliestSession = sessions && earliestStatus(sessions)
-  const maxStatusRank = earliestSession ? statusRank(earliestSession) : STATUSES.length - 1
+  // A project can't be moved ahead of its most-advanced session (see
+  // maxProjectStatus). Going backward, or staying where it is, is always allowed.
+  const hasSessions = Boolean(sessions && sessions.length > 0)
+  const maxStatus = maxProjectStatus(sessions ?? [])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -138,14 +137,14 @@ export function ProjectForm() {
               onChange={(e) => setStatus(e.target.value as Status)}
             >
               {STATUSES.map((s) => (
-                <option key={s} value={s} disabled={statusRank(s) > maxStatusRank && s !== existing?.status}>
+                <option key={s} value={s} disabled={statusRank(s) > statusRank(maxStatus) && s !== existing?.status}>
                   {STATUS_LABEL[s]}
                 </option>
               ))}
             </select>
-            {earliestSession && (
+            {hasSessions && maxStatus !== 'complete' && (
               <div className="muted">
-                Can't move past {STATUS_LABEL[earliestSession]} until every session has.
+                Can't move past {STATUS_LABEL[maxStatus]} until a session has.
               </div>
             )}
           </div>

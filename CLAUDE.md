@@ -92,7 +92,7 @@ Then give me a short summary: **What changed** (plain English), **How I can chec
 **Read the README before changing data code.** Rules that must never break:
 
 - **Hierarchy:** Project → Sessions → Frame batches. Deleting a project deletes its sessions and frames.
-- **Status pipeline:** Planning → Capturing → Transferring → Processing → Complete. Changing a session's status moves its batches (forward lifts batches that are behind; backward pulls back batches that are further along). A session or project advances automatically only when ALL its children reach the next stage, and only ever forward. A project's status can't be set ahead of its least-advanced session.
+- **Status pipeline:** Planning → Capturing → Transferring → Processing → Complete. Changing a session's status moves its batches (forward lifts batches that are behind; backward pulls back batches that are further along). A session or project advances automatically only when ALL its children reach the next stage, and only ever forward. A project's status can't be set ahead of its most-advanced session.
 - **Integration time counts Light frames only.** Darks, flats, and bias never count.
 - **Gear: retire, don't delete.** Each session stores its own copy of the equipment used, so editing the gear catalog never changes past sessions. Filters lock once a session leaves Planning.
 - **Offline-first:** every feature must work with no connection.

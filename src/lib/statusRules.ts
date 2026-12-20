@@ -17,6 +17,14 @@ export function earliestStatus(items: { status: Status }[]): Status | undefined 
   )
 }
 
+// The most-advanced status among the items, or undefined if there are none.
+export function latestStatus(items: { status: Status }[]): Status | undefined {
+  return items.reduce<Status | undefined>(
+    (latest, item) => (latest === undefined || statusRank(item.status) > statusRank(latest) ? item.status : latest),
+    undefined,
+  )
+}
+
 // Children (a session's frames) that must change when their parent moves from
 // one status to another. Moving forward brings laggards up to the new status
 // and leaves any that are already ahead alone; moving backward pulls back
@@ -42,7 +50,8 @@ export function rolledUpStatus(parent: Status, children: { status: Status }[]): 
 }
 
 // The furthest status a project may be set to by hand: no further than its
-// least-advanced session. With no sessions, any status is allowed.
+// most-advanced session, so one night captured lets it move to Capturing even
+// with more nights still planned. With no sessions, any status is allowed.
 export function maxProjectStatus(sessions: { status: Status }[]): Status {
-  return earliestStatus(sessions) ?? STATUSES[STATUSES.length - 1]
+  return latestStatus(sessions) ?? STATUSES[STATUSES.length - 1]
 }

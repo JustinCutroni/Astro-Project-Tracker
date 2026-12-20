@@ -108,8 +108,9 @@ Projects, sessions and frame batches share one status, in pipeline order:
 - **Up:** a session advances by itself once *every* one of its batches has
   reached the next stage, and a project once *every* session has. This only
   ever moves forward, so a session you leave as Planning (say, clouded out)
-  holds its project where it is. A project's status can't be set ahead of its
-  least-advanced session; it gets there on its own.
+  holds its project where it is. You can set a project's status by hand as far
+  as its most-advanced session (one night captured lets it move to Capturing
+  while later nights are still planned), but not past it.
 
 ## Gear and history
 
