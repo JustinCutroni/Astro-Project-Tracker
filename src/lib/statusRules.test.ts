@@ -67,8 +67,12 @@ describe('rolledUpStatus', () => {
 })
 
 describe('maxProjectStatus', () => {
-  it('caps a project at its least-advanced session', () => {
-    expect(maxProjectStatus([batch('processing'), batch('capturing')])).toBe('capturing')
+  it('caps a project at its most-advanced session', () => {
+    expect(maxProjectStatus([batch('processing'), batch('capturing')])).toBe('processing')
+  })
+
+  it('lets a project start capturing once one night has, with the rest still planned', () => {
+    expect(maxProjectStatus([batch('capturing'), batch('planning'), batch('planning')])).toBe('capturing')
   })
 
   it('allows any status when the project has no sessions', () => {

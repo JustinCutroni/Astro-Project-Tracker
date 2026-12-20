@@ -116,13 +116,13 @@ export async function updateProject(
   if (fields.target !== undefined && !fields.target.trim()) throw new ChangeError("A project's target can't be blank.")
 
   if (fields.status !== undefined && fields.status !== project.status) {
-    // A project can't go ahead of its least-advanced session; it gets there
-    // by itself once they all do. Going backward is always allowed.
+    // A project can't go ahead of its most-advanced session (see
+    // maxProjectStatus). Going backward is always allowed.
     const sessions = await store.where<Session>('sessions', 'projectId', projectId)
     const max = maxProjectStatus(sessions)
     if (statusRank(fields.status) > statusRank(max)) {
       throw new ChangeError(
-        `Can't set this project to ${STATUS_LABEL[fields.status]}: a session is still ${STATUS_LABEL[max]}. Move its sessions forward and the project follows by itself.`,
+        `Can't set this project to ${STATUS_LABEL[fields.status]}: its furthest session is ${STATUS_LABEL[max]}. Move a session forward first.`,
       )
     }
   }

@@ -64,10 +64,15 @@ describe('createProject and updateProject', () => {
     expect(store.writes).toBe(0)
   })
 
-  it("won't set a project ahead of its least-advanced session", async () => {
+  it("won't set a project ahead of its most-advanced session", async () => {
     const store = memoryStore({ projects: [project('capturing')], sessions: [session('s1', 'capturing'), session('s2', 'processing')] })
-    await expect(updateProject(store, 'p1', { status: 'processing' })).rejects.toThrow(/still Capturing/)
+    await expect(updateProject(store, 'p1', { status: 'complete' })).rejects.toThrow(/furthest session is Processing/)
     expect(store.get<Project>('projects', 'p1')?.status).toBe('capturing')
+  })
+
+  it('lets a project move up to its most-advanced session while others are still planned', async () => {
+    const store = memoryStore({ projects: [project('planning')], sessions: [session('s1', 'capturing'), session('s2', 'planning')] })
+    expect((await updateProject(store, 'p1', { status: 'capturing' })).status).toBe('capturing')
   })
 
   it('lets a project go backward, and anywhere when it has no sessions', async () => {
