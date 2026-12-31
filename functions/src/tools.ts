@@ -58,7 +58,7 @@ export function trackerServer(store: Store, today: () => string): McpServer {
     { name: 'astro-project-tracker', version: '1.0.0' },
     {
       instructions:
-        "Astro Project Tracker holds the user's astrophotography projects. A project has sessions (one per night) and each session has frame batches (Light, Dark, Flat, Flat Dark, Bias). Status runs planning -> capturing -> transferring -> processing -> complete. Integration time counts captured Light frames only. Look up ids with list_projects, get_project and list_gear before changing anything, and confirm with the user before large changes.",
+        "Astro Project Tracker holds the user's astrophotography projects. A project has sessions (one per night) and each session has frame batches (Light, Dark, Flat, Flat Dark, Bias). Status runs planning -> capturing -> transferring -> processing -> complete. Integration time counts captured Light frames only. The order a night's batches are shot in is saved with update_session's frameOrder: whenever you plan or change a night's sequence, save it there, not only in the notes. A filter shot in two separate stretches of the night is two batches. Look up ids with list_projects, get_project and list_gear before changing anything, and confirm with the user before large changes.",
     },
   )
 
@@ -101,7 +101,7 @@ export function trackerServer(store: Store, today: () => string): McpServer {
     {
       title: 'Get a project',
       description:
-        'One project in full: its details, integration totals by filter, and every session (oldest first) with its gear and frame batches.',
+        'One project in full: its details, integration totals by filter, and every session (oldest first) with its gear and frame batches, listed in capture order. A batch without a captureOrder number has no saved place yet.',
       inputSchema: { projectId: id },
       annotations: { readOnlyHint: true },
     },
@@ -199,6 +199,11 @@ export function trackerServer(store: Store, today: () => string): McpServer {
         filePath: shortText.optional().describe(clearable.trim()),
         notes: longText.optional().describe(clearable.trim()),
         status: status.optional(),
+        frameOrder: z
+          .array(id)
+          .max(500)
+          .optional()
+          .describe('Ids of every frame batch in the session, in the order they are shot. Any type can go anywhere, e.g. flats before lights.'),
         ...gearFields,
       },
       annotations: { idempotentHint: true },
@@ -211,7 +216,7 @@ export function trackerServer(store: Store, today: () => string): McpServer {
     {
       title: 'Add frame batches',
       description:
-        "Adds frame batches to a session: one per type, filter and settings. A batch starts at its session's status and its gain defaults to the session camera's. Every new Flat batch automatically gets a matching Flat Dark, so don't add those separately. The session (and project) advance by themselves once all their batches have.",
+        "Adds frame batches to a session: one per type, filter and settings. A batch starts at its session's status and its gain defaults to the session camera's. Every new Flat batch automatically gets a matching Flat Dark, so don't add those separately. List batches in the order they are shot: they go after the session's existing batches, each flat dark right after its flat. If the existing batches have no saved order, the new ones get none either. Use update_session's frameOrder to arrange them. The session (and project) advance by themselves once all their batches have.",
       inputSchema: {
         sessionId: id,
         batches: z

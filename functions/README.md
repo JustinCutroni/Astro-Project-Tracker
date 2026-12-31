@@ -18,7 +18,7 @@ its normal sync.
 | `create_project` | A new project, in Planning |
 | `update_project` | Change details or status |
 | `add_session` | A new night under a project |
-| `update_session` | Change a night, including its status |
+| `update_session` | Change a night, including its status and the order its batches are shot in |
 | `add_frames` | Frame batches for a night |
 | `update_frames` | Change frame batches in one night |
 
@@ -26,7 +26,8 @@ There are **no delete tools**: deleting stays in the app, so a misunderstanding
 in chat can't remove anything.
 
 The app's rules apply exactly as in the app, using the same code
-(`src/lib/statusRules.ts`, `src/lib/gear.ts`, `src/lib/flatDarks.ts`):
+(`src/lib/statusRules.ts`, `src/lib/gear.ts`, `src/lib/flatDarks.ts`,
+`src/lib/captureOrder.ts`):
 a session's status moves its batches, a session or project advances only once
 all its children have, a project can't be set ahead of its least-advanced
 session, filters lock once a session leaves Planning, a new session copies its

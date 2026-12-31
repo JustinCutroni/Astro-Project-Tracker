@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { removeDoc, useCollection, useDocument } from '../firebase/firestoreDb'
+import { bulkPut, removeDoc, useCollection, useDocument } from '../firebase/firestoreDb'
 import { downloadSessionLog, formatBytes, saveSessionLog } from '../lib/logStore'
 import { formatDate, formatMinutes } from '../lib/format'
 import { STATUS_DOT, STATUS_LABEL, FRAME_TYPE_LABEL } from '../lib/status'
@@ -14,6 +14,8 @@ import { FrameTable } from '../components/FrameTable'
 import { SelectionBar } from '../components/TableSelection'
 import { deleteFrames } from '../lib/deleteRecords'
 import { deleteFramesPrompt } from '../lib/deletePrompts'
+import { capturePositions, hasSavedOrder, moveBatch, sortByCaptureOrder, sortByFilter, sortByType } from '../lib/captureOrder'
+import { nowIso } from '../lib/ids'
 import { allSelected, selectedAmong, toggleAll, toggleId } from '../lib/selection'
 import {
   FRAME_TYPES,
@@ -28,7 +30,7 @@ import {
   type Status,
 } from '../types/models'
 
-type SortBy = 'type' | 'filter' | 'newest'
+type SortBy = 'order' | 'type' | 'filter' | 'newest'
 
 export function SessionDetail() {
   const { projectId, sessionId } = useParams()
@@ -42,12 +44,14 @@ export function SessionDetail() {
 
   const [typeFilter, setTypeFilter] = useState<FrameType | 'all'>('all')
   const [filterIdFilter, setFilterIdFilter] = useState<string>('all')
-  const [sortBy, setSortBy] = useState<SortBy>('type')
+  const [sortBy, setSortBy] = useState<SortBy>('order')
   const [logError, setLogError] = useState<string>()
   const [logBusy, setLogBusy] = useState(false)
   // Ticked frame batches; null when the table isn't in select mode.
   const [selected, setSelected] = useState<Set<string> | null>(null)
   const [deleting, setDeleting] = useState(false)
+  // While reordering, every batch is listed in capture order with move buttons.
+  const [reordering, setReordering] = useState(false)
 
   if (!session || !frames || !filtersRaw || !projectId) return null
   const filters = sortFilters(filtersRaw)
@@ -87,25 +91,35 @@ export function SessionDetail() {
     await removeDoc('sessionLogs', log.id)
   }
 
-  const filterOrder = new Map(filters.map((f, i) => [f.id, i]))
-  const filterRank = (f: Frame) => (f.filterId ? (filterOrder.get(f.filterId) ?? filters.length) : Infinity)
-  const typeRank = (f: Frame) => FRAME_TYPES.indexOf(f.frameType)
+  const orderedFrames = sortByCaptureOrder(frames, filters)
+  const sortedFrames: Record<SortBy, () => Frame[]> = {
+    order: () => orderedFrames,
+    type: () => sortByType(frames, filters),
+    filter: () => sortByFilter(frames, filters),
+    newest: () => [...frames].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+  }
 
-  const visibleFrames = frames
+  const visibleFrames = sortedFrames[sortBy]()
     .filter((f) => typeFilter === 'all' || f.frameType === typeFilter)
     .filter((f) => {
       if (filterIdFilter === 'all') return true
       if (filterIdFilter === 'none') return !f.filterId
       return f.filterId === filterIdFilter
     })
-    .sort((a, b) => {
-      if (sortBy === 'newest') return b.createdAt.localeCompare(a.createdAt)
-      if (sortBy === 'filter') return filterRank(a) - filterRank(b) || typeRank(a) - typeRank(b)
-      return typeRank(a) - typeRank(b) || filterRank(a) - filterRank(b)
-    })
 
   const visibleIds = visibleFrames.map((f) => f.id)
   const toDelete = selected ? selectedAmong(selected, visibleIds) : []
+
+  function startReordering() {
+    setTypeFilter('all')
+    setFilterIdFilter('all')
+    setSortBy('order')
+    setReordering(true)
+  }
+
+  async function handleMove(id: string, step: -1 | 1) {
+    await bulkPut<Frame>('frames', moveBatch(orderedFrames, id, step, nowIso()))
+  }
 
   async function handleDeleteSelected() {
     if (!session || !projectId || toDelete.length === 0 || deleting) return
@@ -229,16 +243,31 @@ export function SessionDetail() {
 
       <div className="page-header" style={{ marginTop: '1.5rem' }}>
         <h2>Frames</h2>
-        {!selected && visibleFrames.length > 0 && (
-          <button type="button" className="btn btn-sm" onClick={() => setSelected(new Set())}>
-            Select
+        {reordering ? (
+          <button type="button" className="btn btn-sm btn-primary" onClick={() => setReordering(false)}>
+            Done
           </button>
+        ) : (
+          !selected && (
+            <div className="selection-actions">
+              {frames.length > 1 && (
+                <button type="button" className="btn btn-sm" onClick={startReordering}>
+                  Reorder
+                </button>
+              )}
+              {visibleFrames.length > 0 && (
+                <button type="button" className="btn btn-sm" onClick={() => setSelected(new Set())}>
+                  Select
+                </button>
+              )}
+            </div>
+          )
         )}
       </div>
 
       {frames.length === 0 && <div className="empty-state">No frames logged for this session yet.</div>}
 
-      {frames.length > 0 && (
+      {frames.length > 0 && !reordering && (
         <div className="form-row">
           <div className="form-field">
             <label htmlFor="frameTypeFilter">Type</label>
@@ -274,12 +303,17 @@ export function SessionDetail() {
           <div className="form-field">
             <label htmlFor="frameSortBy">Sort by</label>
             <select id="frameSortBy" value={sortBy} onChange={(e) => setSortBy(e.target.value as SortBy)}>
+              <option value="order">Capture order</option>
               <option value="type">Frame type</option>
               <option value="filter">Filter</option>
               <option value="newest">Newest first</option>
             </select>
           </div>
         </div>
+      )}
+
+      {frames.length > 1 && sortBy === 'order' && !reordering && !hasSavedOrder(frames) && (
+        <p className="muted">No capture order saved yet, so these are listed by frame type. Use Reorder to set one.</p>
       )}
 
       {frames.length > 0 && visibleFrames.length === 0 && (
@@ -299,6 +333,8 @@ export function SessionDetail() {
           <FrameTable
             frames={visibleFrames}
             filters={filters}
+            positions={capturePositions(frames, filters)}
+            onMove={reordering ? handleMove : undefined}
             frameLink={(frame) => `/projects/${projectId}/sessions/${session.id}/frames/${frame.id}`}
             selection={
               selected

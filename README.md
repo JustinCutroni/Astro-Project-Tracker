@@ -257,11 +257,26 @@ change. Two shortcuts avoid re-entering everything by hand:
   shot at a different (usually much shorter, often auto-exposure)
   exposure than the lights they calibrate.
 
+## Capture order
+
+Each session's frame batches are numbered in the order they're shot, and the
+session page lists them that way by default. Tap **Reorder** to move a batch
+earlier or later. Any type can go anywhere, so flats and flat darks can come
+before the lights.
+
+- A new batch goes at the end, with a new flat's flat dark right after it.
+- Shooting a filter in two separate stretches of the night takes two batches.
+- Copying a session keeps its order.
+- Sessions from before the order was saved are listed by type, then filter,
+  until you reorder them (or Claude does, through the connector).
+- The order is per session, so it doesn't cover the order between targets on a
+  night with several.
+
 ## Sorting and filtering frames
 
 A session's frame batch list can get long fast (a light batch per filter,
 plus darks/flats/bias). The Type and Filter dropdowns above it narrow the
-list down, and Sort by reorders it by frame type, by filter (in the same
+list down, and Sort by reorders it by capture order (the default), by frame type, by filter (in the same
 S/Ha/OIII/L/R/G/B convention used everywhere else), or by most recently
 added.
 

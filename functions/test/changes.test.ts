@@ -281,3 +281,45 @@ describe('updateFrames', () => {
     expect(store.get<Project>('projects', 'p1')?.status).toBe('processing')
   })
 })
+
+describe('capture order', () => {
+  const orders = (store: ReturnType<typeof memoryStore>, ids: string[]) =>
+    ids.map((id) => store.get<Frame>('frames', id)?.captureOrder)
+
+  it('numbers new batches as listed, with each flat dark right after its flat', async () => {
+    const store = memoryStore({ ...catalog, projects: [project()], sessions: [session('s1', 'planning')] })
+    await addFrames(store, 's1', [
+      { frameType: 'flat', count: 20, exposureSeconds: 0 },
+      { frameType: 'light', count: 30, exposureSeconds: 300 },
+    ])
+    const more = await addFrames(store, 's1', [{ frameType: 'bias', count: 50, exposureSeconds: 0 }])
+    const all = (await store.all<Frame>('frames')).sort((a, b) => a.captureOrder! - b.captureOrder!)
+    expect(all.map((f) => f.frameType)).toEqual(['flat', 'flat-dark', 'light', 'bias'])
+    expect(more[0].captureOrder).toBe(4)
+  })
+
+  it('saves the order given, alongside a status change', async () => {
+    const store = memoryStore({
+      ...catalog,
+      projects: [project()],
+      sessions: [session('s1', 'planning')],
+      frames: [frame('light', 's1', 'planning'), frame('flat', 's1', 'planning', { frameType: 'flat' })],
+    })
+    await updateSession(store, 's1', { frameOrder: ['flat', 'light'], status: 'capturing' })
+    expect(orders(store, ['flat', 'light'])).toEqual([1, 2])
+    expect(store.get<Frame>('frames', 'light')?.status).toBe('capturing')
+  })
+
+  it('refuses an order that misses, repeats or invents a batch, and saves nothing', async () => {
+    const store = memoryStore({
+      ...catalog,
+      projects: [project()],
+      sessions: [session('s1', 'planning')],
+      frames: [frame('a', 's1', 'planning'), frame('b', 's1', 'planning')],
+    })
+    await expect(updateSession(store, 's1', { frameOrder: ['a'] })).rejects.toThrow(/Missing: b/)
+    await expect(updateSession(store, 's1', { frameOrder: ['a', 'b', 'a'] })).rejects.toThrow(/once/)
+    await expect(updateSession(store, 's1', { frameOrder: ['a', 'b', 'zzz'] })).rejects.toThrow(/zzz/)
+    expect(store.writes).toBe(0)
+  })
+})

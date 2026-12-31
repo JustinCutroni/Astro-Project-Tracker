@@ -1,4 +1,5 @@
 import { frameFilterName } from '../../src/lib/gear'
+import { capturePositions, sortByCaptureOrder } from '../../src/lib/captureOrder'
 import { projectName, projectStats } from '../../src/lib/projectGroups'
 import { projectInspiration } from '../../src/lib/projectInspiration'
 import type { Camera, FilterDef, Frame, Location, Mount, Project, Session, Telescope } from '../../src/types/models'
@@ -43,9 +44,10 @@ function capturedHoursByFilter(frames: Frame[], filters: FilterDef[]): Record<st
   return Object.fromEntries(Object.entries(minutes).map(([name, m]) => [name, hours(m)]))
 }
 
-function frameDetail(frame: Frame, filters: FilterDef[]) {
+function frameDetail(frame: Frame, filters: FilterDef[], captureOrder: number | undefined) {
   return {
     id: frame.id,
+    captureOrder,
     frameType: frame.frameType,
     filterId: frame.filterId,
     filter: frameFilterName(frame, filters),
@@ -63,6 +65,7 @@ function frameDetail(frame: Frame, filters: FilterDef[]) {
 
 function sessionDetail(session: Session, frames: Frame[], filters: FilterDef[]) {
   const own = frames.filter((f) => f.sessionId === session.id)
+  const positions = capturePositions(own, filters)
   return {
     id: session.id,
     date: session.date,
@@ -77,7 +80,7 @@ function sessionDetail(session: Session, frames: Frame[], filters: FilterDef[]) 
       filters: session.gear?.filters?.map((f) => ({ id: f.id, name: f.description })),
     },
     capturedHoursByFilter: capturedHoursByFilter(own, filters),
-    frameBatches: own.map((f) => frameDetail(f, filters)),
+    frameBatches: sortByCaptureOrder(own, filters).map((f) => frameDetail(f, filters, positions.get(f.id))),
   }
 }
 
