@@ -12,7 +12,7 @@ import { sessionFilterOptions } from '../lib/gear'
 import { placeAtEnd } from '../lib/captureOrder'
 import { framesOfOthers } from '../lib/evening'
 import { useEvening } from '../lib/useEvening'
-import { flatDarkFor, flatDarksToResync } from '../lib/flatDarks'
+import { flatDarksToResync, withFlatDarks } from '../lib/flatDarks'
 
 export function FrameForm() {
   const { projectId, sessionId, frameId } = useParams()
@@ -203,11 +203,10 @@ export function FrameForm() {
 
     // Flat darks calibrate flats, so every new flat batch gets a matching one
     // (same filter, exposure, gain, temp). Flats edited in place already have
-    // theirs, so only newly created flats are covered. Each goes right after
-    // its flat in the capture order.
-    const withFlatDarks = created.flatMap((f) => (f.frameType === 'flat' ? [f, flatDarkFor(f)] : [f]))
-    if (withFlatDarks.length > 0) {
-      const placed = placeAtEnd(siblings, withFlatDarks, framesOfOthers(evening!, sessionId))
+    // theirs, so only newly created flats are covered. They go after all the
+    // new flats in the capture order.
+    if (created.length > 0) {
+      const placed = placeAtEnd(siblings, withFlatDarks(created), framesOfOthers(evening!, sessionId))
       await bulkPut<Frame>('frames', placed)
       written.push(...placed)
     }

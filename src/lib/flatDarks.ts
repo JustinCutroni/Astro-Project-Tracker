@@ -8,6 +8,24 @@ export function flatDarkFor(flat: Frame, count: number = flat.count): Frame {
   return { ...flat, id: newId(), frameType: 'flat-dark', count, captureOrder: undefined }
 }
 
+// New batches with a flat dark added for every flat. Flats in a row are all
+// shot before the first of their flat darks, so the light panel is switched
+// off once.
+export function withFlatDarks(created: Frame[]): Frame[] {
+  const result: Frame[] = []
+  let waiting: Frame[] = []
+  for (const f of created) {
+    if (f.frameType === 'flat') {
+      waiting.push(flatDarkFor(f))
+    } else {
+      result.push(...waiting)
+      waiting = []
+    }
+    result.push(f)
+  }
+  return [...result, ...waiting]
+}
+
 // A flat's exposure is only known once it's captured, so it's usually filled
 // in after the flat dark was created from a blank (0s). Flat darks always
 // match their flat's exposure, so when a flat's exposure changes, the flat

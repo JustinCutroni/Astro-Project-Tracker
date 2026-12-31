@@ -265,7 +265,8 @@ session page lists them that way by default. Tap **Reorder** to move a batch
 earlier or later. Any type can go anywhere, so flats and flat darks can come
 before the lights.
 
-- A new batch goes at the end, with a new flat's flat dark right after it.
+- New batches go at the end. Flats added together come first, then all their
+  flat darks.
 - Shooting a filter in two separate stretches of the night takes two batches.
 - Copying a session keeps its order.
 - Sessions from before the order was saved are listed by type, then filter,
