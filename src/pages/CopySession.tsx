@@ -4,6 +4,7 @@ import { bulkPut, putDoc, useCollection, useDocument } from '../firebase/firesto
 import { newId, nowIso } from '../lib/ids'
 import { today } from '../lib/format'
 import { sortFilters } from '../lib/filters'
+import { hasSavedOrder, placeAtEnd } from '../lib/captureOrder'
 import { flatDarkFor } from '../lib/flatDarks'
 import { useKnownLocations } from '../lib/locations'
 import {
@@ -82,9 +83,12 @@ export function CopySession() {
   // Reuse the exposure from the source session's flat for that filter when
   // there is one; otherwise 0 means "not yet known" (see FrameForm).
   function flatExposureFor(filterId: string): number {
-    return (
-      frames.find((f) => f.frameType === 'flat' && mapFilter(f.filterId) === filterId)?.exposureSeconds ?? 0
-    )
+    return sourceFrame('flat', filterId)?.exposureSeconds ?? 0
+  }
+
+  // The source session's flat or flat dark for a filter on the new session.
+  function sourceFrame(frameType: 'flat' | 'flat-dark', filterId: string | undefined): Frame | undefined {
+    return frames.find((f) => f.frameType === frameType && mapFilter(f.filterId) === filterId)
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -136,6 +140,7 @@ export function CopySession() {
         offset: light.offset,
         tempF: light.tempF,
         binning: light.binning,
+        captureOrder: sourceFrame('flat', filterId)?.captureOrder,
         status: 'planning',
         createdAt: nowIso(),
         updatedAt: nowIso(),
@@ -145,15 +150,17 @@ export function CopySession() {
     // Every flat needs a flat dark at the same exposure, so they're always
     // built from the new flats (one per filter). The original's flat dark
     // count is reused when it had one.
-    const flatDarks: Frame[] = flats.map((flat) =>
-      flatDarkFor(
-        flat,
-        frames.find((f) => f.frameType === 'flat-dark' && mapFilter(f.filterId) === flat.filterId)?.count ??
-          flatCount,
-      ),
-    )
+    const flatDarks: Frame[] = flats.map((flat) => {
+      const original = sourceFrame('flat-dark', flat.filterId)
+      return { ...flatDarkFor(flat, original?.count ?? flatCount), captureOrder: original?.captureOrder }
+    })
 
-    const all = [...copied, ...flats, ...flatDarks]
+    // The new session is shot in the same order. Flats the source didn't have
+    // go at the end.
+    const batches = [...copied, ...flats, ...flatDarks]
+    const placed = batches.filter((f) => f.captureOrder !== undefined)
+    const unplaced = batches.filter((f) => f.captureOrder === undefined)
+    const all = hasSavedOrder(batches) ? [...placed, ...placeAtEnd(placed, unplaced)] : batches
     if (all.length > 0) await bulkPut<Frame>('frames', all)
 
     navigate(`/projects/${projectId}/sessions/${newSession.id}`)

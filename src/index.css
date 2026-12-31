@@ -1042,6 +1042,10 @@ a.list-item {
   accent-color: var(--accent);
 }
 
+.data-table .move-cell .btn + .btn {
+  margin-left: 0.5rem;
+}
+
 .data-table tbody tr.selected,
 .data-table tbody tr.selected:hover {
   background: var(--accent-soft);

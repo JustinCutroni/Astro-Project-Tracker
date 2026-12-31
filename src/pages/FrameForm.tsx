@@ -9,6 +9,7 @@ import { deleteFrames } from '../lib/deleteRecords'
 import { extractFitsFrameInfo } from '../lib/fitsHeader'
 import { matchFilterCode } from '../lib/asiairFilenameParser'
 import { sessionFilterOptions } from '../lib/gear'
+import { placeAtEnd } from '../lib/captureOrder'
 import { flatDarkFor, flatDarksToResync } from '../lib/flatDarks'
 
 export function FrameForm() {
@@ -142,14 +143,15 @@ export function FrameForm() {
       updatedAt: nowIso(),
     }
 
-    const written: Frame[] = []
+    const siblings = await getWhere<Frame>('frames', 'sessionId', sessionId!)
+    const written: Frame[] = [] // changes to batches already in the session
+    const created: Frame[] = [] // new batches, in the order they'd be shot
 
     if (isEdit && existing) {
       const frame: Frame = { ...existing, ...base }
       await putDoc<Frame>('frames', frame)
       written.push(frame)
 
-      const siblings = await getWhere<Frame>('frames', 'sessionId', sessionId!)
       const resynced = flatDarksToResync(existing, frame, siblings)
       if (resynced.length > 0) {
         await bulkPut<Frame>('frames', resynced)
@@ -157,8 +159,7 @@ export function FrameForm() {
       }
     } else {
       const frame: Frame = { id: newId(), createdAt: nowIso(), ...base }
-      await putDoc<Frame>('frames', frame)
-      written.push(frame)
+      created.push(frame)
     }
 
     if (duplicateToFilterIds.length > 0) {
@@ -169,8 +170,7 @@ export function FrameForm() {
         filterName: filterNameFor(dupFilterId),
         createdAt: nowIso(),
       }))
-      await bulkPut<Frame>('frames', duplicates)
-      written.push(...duplicates)
+      created.push(...duplicates)
     }
 
     // Flats need their own exposure (usually much shorter, often
@@ -195,18 +195,18 @@ export function FrameForm() {
         exposureSeconds: flatExposureSeconds ? Number(flatExposureSeconds) : 0,
         createdAt: nowIso(),
       }))
-      await bulkPut<Frame>('frames', flats)
-      written.push(...flats)
+      created.push(...flats)
     }
 
     // Flat darks calibrate flats, so every new flat batch gets a matching one
     // (same filter, exposure, gain, temp). Flats edited in place already have
-    // theirs, so only newly created flats are covered.
-    const newFlats = written.filter((f) => f.frameType === 'flat' && !(isEdit && f.id === existing?.id))
-    if (newFlats.length > 0) {
-      const flatDarks = newFlats.map((flat) => flatDarkFor(flat))
-      await bulkPut<Frame>('frames', flatDarks)
-      written.push(...flatDarks)
+    // theirs, so only newly created flats are covered. Each goes right after
+    // its flat in the capture order.
+    const withFlatDarks = created.flatMap((f) => (f.frameType === 'flat' ? [f, flatDarkFor(f)] : [f]))
+    if (withFlatDarks.length > 0) {
+      const placed = placeAtEnd(siblings, withFlatDarks)
+      await bulkPut<Frame>('frames', placed)
+      written.push(...placed)
     }
 
     // The session advances if every batch in it has now moved past it.

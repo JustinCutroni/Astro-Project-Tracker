@@ -10,6 +10,7 @@ import {
   type GearCatalog,
   type GearIds,
 } from '../../src/lib/gear'
+import { placeAtEnd, renumber } from '../../src/lib/captureOrder'
 import { flatDarkFor, flatDarksToResync } from '../../src/lib/flatDarks'
 import { newId, nowIso } from '../../src/lib/ids'
 import { webUrl } from '../../src/lib/links'
@@ -231,12 +232,31 @@ export async function addSession(
   return session
 }
 
+// The session's batches in the order given, which must name each one once: a
+// partial list would leave the rest with no clear place.
+function inGivenOrder(frames: Frame[], frameOrder: string[]): Frame[] {
+  const byId = new Map(frames.map((f) => [f.id, f]))
+  const unknown = frameOrder.filter((id) => !byId.has(id))
+  if (unknown.length > 0) throw new ChangeError(`Not frame batches in this session: ${unknown.join(', ')}. Use get_project to find them.`)
+  if (new Set(frameOrder).size !== frameOrder.length) throw new ChangeError('Each frame batch can only be listed once in frameOrder.')
+  const missing = frames.filter((f) => !frameOrder.includes(f.id))
+  if (missing.length > 0) {
+    const names = missing.map((f) => `${f.id} (${f.frameType}${f.filterName ? `, ${f.filterName}` : ''})`)
+    throw new ChangeError(`frameOrder must list every batch in the session. Missing: ${names.join('; ')}.`)
+  }
+  return frameOrder.map((id) => byId.get(id)!)
+}
+
 export interface SessionUpdate {
   session: Session
   framesChanged: number
 }
 
-export async function updateSession(store: Store, sessionId: string, fields: SessionFields): Promise<SessionUpdate> {
+export async function updateSession(
+  store: Store,
+  sessionId: string,
+  fields: SessionFields & { frameOrder?: string[] },
+): Promise<SessionUpdate> {
   const existing = await requireSession(store, sessionId)
   const [project, frames, catalog] = await Promise.all([
     requireProject(store, existing.projectId),
@@ -291,6 +311,10 @@ export async function updateSession(store: Store, sessionId: string, fields: Ses
   }
   const current = frames.map((f) => changed.get(f.id) ?? f)
   for (const f of cascadeStatus(current, existing.status, status)) changed.set(f.id, f)
+  if (fields.frameOrder) {
+    const latest = frames.map((f) => changed.get(f.id) ?? f)
+    for (const f of renumber(inGivenOrder(latest, fields.frameOrder), nowIso())) changed.set(f.id, f)
+  }
 
   const sessions = await store.where<Session>('sessions', 'projectId', project.id)
   await store.put([
@@ -370,9 +394,9 @@ export async function addFrames(
     createdAt: now,
     updatedAt: now,
   }))
-  // Every new flat gets a matching flat dark, as in the app.
-  const flatDarks = created.filter((f) => f.frameType === 'flat').map((flat) => flatDarkFor(flat))
-  const written = [...created, ...flatDarks]
+  // Every new flat gets a matching flat dark, shot right after it, as in the app.
+  const withFlatDarks = created.flatMap((f) => (f.frameType === 'flat' ? [f, flatDarkFor(f)] : [f]))
+  const written = placeAtEnd(existing, withFlatDarks)
 
   await store.put([
     ...written.map((doc) => ({ name: 'frames' as const, doc })),

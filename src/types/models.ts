@@ -84,6 +84,9 @@ export interface Frame {
   tempF?: number
   binning?: string // e.g. "1x1"
   status: Status
+  // Where this batch falls in the night's shooting order (see
+  // lib/captureOrder.ts). Not set until the session's order is first saved.
+  captureOrder?: number
   filePathPattern?: string
   notes?: string
   createdAt: string
