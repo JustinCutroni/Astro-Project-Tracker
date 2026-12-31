@@ -255,7 +255,7 @@ export function trackerServer(store: Store, today: () => string): McpServer {
     {
       title: 'Add frame batches',
       description:
-        "Adds frame batches to a session: one per type, filter and settings. A batch starts at its session's status and its gain defaults to the session camera's. Every new Flat batch automatically gets a matching Flat Dark, so don't add those separately. List batches in the order they are shot: they go after the session's existing batches, each flat dark right after its flat. If the existing batches have no saved order, the new ones get none either. Use update_session's frameOrder to arrange them. The session (and project) advance by themselves once all their batches have.",
+        "Adds frame batches to a session: one per type, filter and settings. A batch starts at its session's status and its gain defaults to the session camera's. Every new Flat batch automatically gets a matching Flat Dark, so don't add those separately. List batches in the order they are shot: they go after the session's existing batches, and flats listed in a row are all shot before their flat darks. If the existing batches have no saved order, the new ones get none either. Use update_session's frameOrder to arrange them. The session (and project) advance by themselves once all their batches have.",
       inputSchema: {
         sessionId: id,
         batches: z

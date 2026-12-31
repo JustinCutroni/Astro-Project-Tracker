@@ -288,16 +288,17 @@ describe('capture order', () => {
   const orders = (store: ReturnType<typeof memoryStore>, ids: string[]) =>
     ids.map((id) => store.get<Frame>('frames', id)?.captureOrder)
 
-  it('numbers new batches as listed, with each flat dark right after its flat', async () => {
+  it('numbers new batches as listed, with flat darks after the flats', async () => {
     const store = memoryStore({ ...catalog, projects: [project()], sessions: [session('s1', 'planning')] })
     await addFrames(store, 's1', [
       { frameType: 'flat', count: 20, exposureSeconds: 0 },
+      { frameType: 'flat', count: 25, exposureSeconds: 0 },
       { frameType: 'light', count: 30, exposureSeconds: 300 },
     ])
     const more = await addFrames(store, 's1', [{ frameType: 'bias', count: 50, exposureSeconds: 0 }])
     const all = (await store.all<Frame>('frames')).sort((a, b) => a.captureOrder! - b.captureOrder!)
-    expect(all.map((f) => f.frameType)).toEqual(['flat', 'flat-dark', 'light', 'bias'])
-    expect(more[0].captureOrder).toBe(4)
+    expect(all.map((f) => f.frameType)).toEqual(['flat', 'flat', 'flat-dark', 'flat-dark', 'light', 'bias'])
+    expect(more[0].captureOrder).toBe(6)
   })
 
   it('saves the order given, alongside a status change', async () => {

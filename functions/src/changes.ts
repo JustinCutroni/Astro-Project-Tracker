@@ -12,7 +12,7 @@ import {
 } from '../../src/lib/gear'
 import { placeAfterEvening, placeAtEnd, renumber, renumberSession } from '../../src/lib/captureOrder'
 import { eveningOf, framesOfOthers, type Evening } from '../../src/lib/evening'
-import { flatDarkFor, flatDarksToResync } from '../../src/lib/flatDarks'
+import { flatDarksToResync, withFlatDarks } from '../../src/lib/flatDarks'
 import { newId, nowIso } from '../../src/lib/ids'
 import { webUrl } from '../../src/lib/links'
 import { cascadeStatus, maxProjectStatus, rolledUpStatus, statusRank } from '../../src/lib/statusRules'
@@ -419,9 +419,8 @@ export async function addFrames(
     createdAt: now,
     updatedAt: now,
   }))
-  // Every new flat gets a matching flat dark, shot right after it, as in the app.
-  const withFlatDarks = created.flatMap((f) => (f.frameType === 'flat' ? [f, flatDarkFor(f)] : [f]))
-  const written = placeAtEnd(existing, withFlatDarks, others)
+  // Every new flat gets a matching flat dark, as in the app.
+  const written = placeAtEnd(existing, withFlatDarks(created), others)
 
   await store.put([
     ...written.map((doc) => ({ name: 'frames' as const, doc })),
