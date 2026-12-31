@@ -2,8 +2,8 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { FRAME_TYPES, STATUSES, type FilterDef, type Frame, type Project, type Session } from '../../src/types/models'
 import type { Catalog } from './summaries'
-import { gearList, projectDetail, projectListItem } from './summaries'
-import { addFrames, addSession, ChangeError, createProject, updateFrames, updateProject, updateSession } from './changes'
+import { eveningDetail, gearList, projectDetail, projectListItem } from './summaries'
+import { addFrames, addSession, ChangeError, createProject, loadEvening, requireDate, setEveningOrder, updateFrames, updateProject, updateSession } from './changes'
 import type { Store } from './store'
 
 // The tools Claude sees. Each one checks the shape of its input here (zod),
@@ -58,7 +58,7 @@ export function trackerServer(store: Store, today: () => string): McpServer {
     { name: 'astro-project-tracker', version: '1.0.0' },
     {
       instructions:
-        "Astro Project Tracker holds the user's astrophotography projects. A project has sessions (one per night) and each session has frame batches (Light, Dark, Flat, Flat Dark, Bias). Status runs planning -> capturing -> transferring -> processing -> complete. Integration time counts captured Light frames only. The order a night's batches are shot in is saved with update_session's frameOrder: whenever you plan or change a night's sequence, save it there, not only in the notes. A filter shot in two separate stretches of the night is two batches. Look up ids with list_projects, get_project and list_gear before changing anything, and confirm with the user before large changes.",
+        "Astro Project Tracker holds the user's astrophotography projects. A project has sessions (one per night) and each session has frame batches (Light, Dark, Flat, Flat Dark, Bias). Status runs planning -> capturing -> transferring -> processing -> complete. Integration time counts captured Light frames only. The order a night's batches are shot in is saved with update_session's frameOrder: whenever you plan or change a night's sequence, save it there, not only in the notes. When several targets share a date, use get_evening and set_evening_order instead: one running order across all of them, which can go back and forth between targets. A filter shot in two separate stretches of the night is two batches. Look up ids with list_projects, get_project and list_gear before changing anything, and confirm with the user before large changes.",
     },
   )
 
@@ -168,6 +168,45 @@ export function trackerServer(store: Store, today: () => string): McpServer {
   )
 
   server.registerTool(
+    'get_evening',
+    {
+      title: 'Get an evening',
+      description:
+        "Everything shot or planned on one date, across all targets: its sessions, and every frame batch in one running order. If orderSaved is false the order between targets isn't real yet: they're listed one after another.",
+      inputSchema: { date },
+      annotations: { readOnlyHint: true },
+    },
+    ({ date }) =>
+      run(async () => {
+        const [evening, projects, filters] = await Promise.all([
+          loadEvening(store, requireDate(date)),
+          store.all<Project>('projects'),
+          store.all<FilterDef>('filters'),
+        ])
+        return eveningDetail(date, evening, projects, filters)
+      }),
+  )
+
+  server.registerTool(
+    'set_evening_order',
+    {
+      title: 'Set the order of an evening',
+      description:
+        "Saves the order a whole evening is shot in, across every target on that date. Each session's own order follows from it.",
+      inputSchema: {
+        date,
+        frameOrder: z
+          .array(id)
+          .min(1)
+          .max(500)
+          .describe("Ids of every frame batch that evening, from every session, in the order they are shot. Targets can be mixed, e.g. lights for two targets and then flats for both."),
+      },
+      annotations: { idempotentHint: true },
+    },
+    ({ date, frameOrder }) => run(() => setEveningOrder(store, date, frameOrder)),
+  )
+
+  server.registerTool(
     'add_session',
     {
       title: 'Add a session',
@@ -203,7 +242,7 @@ export function trackerServer(store: Store, today: () => string): McpServer {
           .array(id)
           .max(500)
           .optional()
-          .describe('Ids of every frame batch in the session, in the order they are shot. Any type can go anywhere, e.g. flats before lights.'),
+          .describe('Ids of every frame batch in the session, in the order they are shot. Any type can go anywhere, e.g. flats before lights. On an evening with other targets, the batches trade places among themselves.'),
         ...gearFields,
       },
       annotations: { idempotentHint: true },

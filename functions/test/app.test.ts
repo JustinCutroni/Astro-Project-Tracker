@@ -182,9 +182,11 @@ describe('tools over MCP', () => {
       'add_frames',
       'add_session',
       'create_project',
+      'get_evening',
       'get_project',
       'list_gear',
       'list_projects',
+      'set_evening_order',
       'update_frames',
       'update_project',
       'update_session',
@@ -199,6 +201,9 @@ describe('tools over MCP', () => {
 
     const added = await client.callTool({ name: 'add_session', arguments: { projectId: 'p1', date: '2026-12-08' } })
     expect(added.isError).toBeFalsy()
+
+    const evening = await client.callTool({ name: 'get_evening', arguments: { date: '2026-12-08' } })
+    expect(JSON.parse((evening.content as { text: string }[])[0].text)).toMatchObject({ sessions: [{ project: 'M31' }], frameBatches: [] })
 
     const bad = await client.callTool({ name: 'add_session', arguments: { projectId: 'p1', date: 'tonight' } })
     expect(bad.isError).toBe(true)

@@ -140,8 +140,9 @@ Selling or replacing gear must never rewrite your past work, so:
 ## Tonight, at a glance
 
 The dashboard opens with a **Tonight** card: if a session is already dated
-for today, it links straight to it (or lists all of them, if more than one
-project is imaging tonight); if nothing's planned yet, it offers a quick
+for today, it links straight to it (or lists all of them, with a link to the
+evening's order, if more than one project is imaging tonight). After midnight
+it stays on the evening in progress until noon; if nothing's planned yet, it offers a quick
 project picker to start one. Below that, an **Upcoming sessions** list
 shows every session dated today or later across all projects, soonest
 first - so a night you already planned next week doesn't get lost in a
@@ -269,8 +270,24 @@ before the lights.
 - Copying a session keeps its order.
 - Sessions from before the order was saved are listed by type, then filter,
   until you reorder them (or Claude does, through the connector).
-- The order is per session, so it doesn't cover the order between targets on a
-  night with several.
+- On a night with several targets, the order also runs across them: see below.
+
+## The whole evening
+
+Each session is one target, so a night with several is several sessions. The
+evening page puts them together: every frame batch from every target on a date,
+in one running order, with a heading each time the target changes. Open it from
+the dashboard's Tonight card, or from any session that shares its date with
+another. Tap **Reorder** to move a batch, including in between another target's
+(lights for two targets, then flats for both). The arrows on a heading move all
+the batches under it at once.
+
+- It's the same saved order as the session pages, so a change in one shows in
+  the other. Reordering on a session page only trades that session's own places.
+- Until an evening has been put in order, its targets are listed one after
+  another. The first move numbers the whole evening.
+- New batches, copied sessions and sessions moved to a new date go at the end of
+  that evening.
 
 ## Sorting and filtering frames
 

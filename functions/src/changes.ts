@@ -10,7 +10,8 @@ import {
   type GearCatalog,
   type GearIds,
 } from '../../src/lib/gear'
-import { placeAtEnd, renumber } from '../../src/lib/captureOrder'
+import { placeAfterEvening, placeAtEnd, renumber, renumberSession } from '../../src/lib/captureOrder'
+import { eveningOf, framesOfOthers, type Evening } from '../../src/lib/evening'
 import { flatDarkFor, flatDarksToResync } from '../../src/lib/flatDarks'
 import { newId, nowIso } from '../../src/lib/ids'
 import { webUrl } from '../../src/lib/links'
@@ -42,7 +43,7 @@ export function isIsoDate(value: string): boolean {
   return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(value)
 }
 
-function requireDate(value: string): string {
+export function requireDate(value: string): string {
   if (!isIsoDate(value)) throw new ChangeError(`"${value}" isn't a date. Use YYYY-MM-DD, like 2026-12-08.`)
   return value
 }
@@ -232,17 +233,23 @@ export async function addSession(
   return session
 }
 
-// The session's batches in the order given, which must name each one once: a
-// partial list would leave the rest with no clear place.
-function inGivenOrder(frames: Frame[], frameOrder: string[]): Frame[] {
+export async function loadEvening(store: Store, date: string): Promise<Evening> {
+  const sessions = await store.where<Session>('sessions', 'date', date)
+  const frames = await Promise.all(sessions.map((s) => store.where<Frame>('frames', 'sessionId', s.id)))
+  return eveningOf(date, sessions, frames.flat())
+}
+
+// The batches in the order given, which must name each one once: a partial
+// list would leave the rest with no clear place.
+function inGivenOrder(frames: Frame[], frameOrder: string[], scope: 'session' | 'evening'): Frame[] {
   const byId = new Map(frames.map((f) => [f.id, f]))
   const unknown = frameOrder.filter((id) => !byId.has(id))
-  if (unknown.length > 0) throw new ChangeError(`Not frame batches in this session: ${unknown.join(', ')}. Use get_project to find them.`)
+  if (unknown.length > 0) throw new ChangeError(`Not frame batches in this ${scope}: ${unknown.join(', ')}. Use ${scope === 'session' ? 'get_project' : 'get_evening'} to find them.`)
   if (new Set(frameOrder).size !== frameOrder.length) throw new ChangeError('Each frame batch can only be listed once in frameOrder.')
   const missing = frames.filter((f) => !frameOrder.includes(f.id))
   if (missing.length > 0) {
     const names = missing.map((f) => `${f.id} (${f.frameType}${f.filterName ? `, ${f.filterName}` : ''})`)
-    throw new ChangeError(`frameOrder must list every batch in the session. Missing: ${names.join('; ')}.`)
+    throw new ChangeError(`frameOrder must list every batch in the ${scope}. Missing: ${names.join('; ')}.`)
   }
   return frameOrder.map((id) => byId.get(id)!)
 }
@@ -311,9 +318,17 @@ export async function updateSession(
   }
   const current = frames.map((f) => changed.get(f.id) ?? f)
   for (const f of cascadeStatus(current, existing.status, status)) changed.set(f.id, f)
-  if (fields.frameOrder) {
-    const latest = frames.map((f) => changed.get(f.id) ?? f)
-    for (const f of renumber(inGivenOrder(latest, fields.frameOrder), nowIso())) changed.set(f.id, f)
+  const latest = () => frames.map((f) => changed.get(f.id) ?? f)
+  if (fields.frameOrder || session.date !== existing.date) {
+    const others = framesOfOthers(await loadEvening(store, session.date), sessionId)
+    // On a new date, its batches go after any other target's that evening.
+    if (session.date !== existing.date) {
+      for (const f of placeAfterEvening(latest(), others, nowIso())) changed.set(f.id, f)
+    }
+    if (fields.frameOrder) {
+      const ordered = inGivenOrder(latest(), fields.frameOrder, 'session')
+      for (const f of renumberSession(ordered, others, nowIso())) changed.set(f.id, f)
+    }
   }
 
   const sessions = await store.where<Session>('sessions', 'projectId', project.id)
@@ -323,6 +338,15 @@ export async function updateSession(
     ...projectRollUp(project, overlay(sessions, [session])),
   ])
   return { session, framesChanged: changed.size }
+}
+
+// Saves the order a whole evening is shot in, across every target.
+export async function setEveningOrder(store: Store, date: string, frameOrder: string[]): Promise<{ framesChanged: number }> {
+  const evening = await loadEvening(store, requireDate(date))
+  if (evening.sessions.length === 0) throw new ChangeError(`No sessions on ${date}. Use get_project to check the dates.`)
+  const changed = renumber(inGivenOrder(evening.frames, frameOrder, 'evening'), nowIso())
+  await store.put(changed.map((doc) => ({ name: 'frames' as const, doc })))
+  return { framesChanged: changed.length }
 }
 
 // --- Frame batches ---
@@ -372,6 +396,7 @@ export async function addFrames(
 ): Promise<Frame[]> {
   const session = await requireSession(store, sessionId)
   const existing = await store.where<Frame>('frames', 'sessionId', sessionId)
+  const others = framesOfOthers(await loadEvening(store, session.date), sessionId)
   const now = nowIso()
 
   const created: Frame[] = batches.map((b) => ({
@@ -396,7 +421,7 @@ export async function addFrames(
   }))
   // Every new flat gets a matching flat dark, shot right after it, as in the app.
   const withFlatDarks = created.flatMap((f) => (f.frameType === 'flat' ? [f, flatDarkFor(f)] : [f]))
-  const written = placeAtEnd(existing, withFlatDarks)
+  const written = placeAtEnd(existing, withFlatDarks, others)
 
   await store.put([
     ...written.map((doc) => ({ name: 'frames' as const, doc })),

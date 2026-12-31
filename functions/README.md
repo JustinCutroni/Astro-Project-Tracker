@@ -14,11 +14,13 @@ its normal sync.
 | - | - |
 | `list_projects` | Projects with status, goal, captured and planned hours, nights captured |
 | `get_project` | One project in full: sessions, gear, frame batches, hours by filter |
+| `get_evening` | Every target on one date, as one running order of frame batches |
 | `list_gear` | Your cameras, telescopes, mounts, filters and locations |
 | `create_project` | A new project, in Planning |
 | `update_project` | Change details or status |
 | `add_session` | A new night under a project |
 | `update_session` | Change a night, including its status and the order its batches are shot in |
+| `set_evening_order` | The order a whole evening is shot in, across targets |
 | `add_frames` | Frame batches for a night |
 | `update_frames` | Change frame batches in one night |
 

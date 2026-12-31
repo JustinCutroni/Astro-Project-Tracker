@@ -4,7 +4,7 @@ import { useCollection } from '../firebase/firestoreDb'
 import { ActiveProjectCard } from '../components/ActiveProjectCard'
 import { CompleteProjectList } from '../components/CompleteProjectList'
 import { PlanningProjectList } from '../components/PlanningProjectList'
-import { formatMinutes, relativeDayLabel, today } from '../lib/format'
+import { formatMinutes, relativeDayLabel, today, tonightDate } from '../lib/format'
 import { projectGroup, projectStats, sortProjects } from '../lib/projectGroups'
 import { integrationMinutesForFrames, type Frame, type Project, type Session } from '../types/models'
 
@@ -34,17 +34,18 @@ export function Dashboard() {
   const plannableProjects = [...inProgressProjects, ...planningProjects]
   const totalMinutes = integrationMinutesForFrames(frames)
 
-  const tonightSessions = sessions.filter((s) => s.date === todayDate)
+  const tonight = tonightDate(sessions.map((s) => s.date))
+  const tonightSessions = sessions.filter((s) => s.date === tonight)
   const upcomingSessions = [...sessions]
-    .filter((s) => s.date >= todayDate)
+    .filter((s) => s.date >= tonight)
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, 5)
 
   // Sessions are dated by when the capture happens, so a session planned for
-  // next week isn't "recent" yet. Today stays in Upcoming, keeping the two
+  // next week isn't "recent" yet. Tonight stays in Upcoming, keeping the two
   // lists from overlapping.
   const recentSessions = [...sessions]
-    .filter((s) => s.date < todayDate)
+    .filter((s) => s.date < tonight)
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, 5)
 
@@ -77,6 +78,9 @@ export function Dashboard() {
         <div className="card" style={{ borderColor: 'var(--accent)' }}>
           <div className="card-title-row">
             <h3>Tonight</h3>
+            <Link to={`/evening/${tonight}`} className="btn btn-sm">
+              Evening order
+            </Link>
           </div>
           {tonightSessions.map((session) => {
             const project = projects.find((p) => p.id === session.projectId)
@@ -218,7 +222,7 @@ export function Dashboard() {
                   key={session.id}
                 >
                   <span>{project?.projectName || project?.target || 'Unknown project'}</span>
-                  <span className="muted">{relativeDayLabel(session.date)}</span>
+                  <span className="muted">{relativeDayLabel(session.date, tonight)}</span>
                 </Link>
               )
             })}

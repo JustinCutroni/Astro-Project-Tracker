@@ -10,6 +10,8 @@ import { extractFitsFrameInfo } from '../lib/fitsHeader'
 import { matchFilterCode } from '../lib/asiairFilenameParser'
 import { sessionFilterOptions } from '../lib/gear'
 import { placeAtEnd } from '../lib/captureOrder'
+import { framesOfOthers } from '../lib/evening'
+import { useEvening } from '../lib/useEvening'
 import { flatDarkFor, flatDarksToResync } from '../lib/flatDarks'
 
 export function FrameForm() {
@@ -19,6 +21,7 @@ export function FrameForm() {
 
   const existing = useDocument<Frame>('frames', frameId)
   const session = useDocument<Session>('sessions', sessionId)
+  const evening = useEvening(session?.date)
 
   const [frameType, setFrameType] = useState<FrameType>('light')
   const [filterId, setFilterId] = useState('')
@@ -70,7 +73,7 @@ export function FrameForm() {
   }
 
   if (isEdit && !existing) return null
-  if (!session || !projectId || !sessionId) return null
+  if (!session || !projectId || !sessionId || !evening) return null
 
   const totalSeconds = count * exposureSeconds
 
@@ -204,7 +207,7 @@ export function FrameForm() {
     // its flat in the capture order.
     const withFlatDarks = created.flatMap((f) => (f.frameType === 'flat' ? [f, flatDarkFor(f)] : [f]))
     if (withFlatDarks.length > 0) {
-      const placed = placeAtEnd(siblings, withFlatDarks)
+      const placed = placeAtEnd(siblings, withFlatDarks, framesOfOthers(evening!, sessionId))
       await bulkPut<Frame>('frames', placed)
       written.push(...placed)
     }

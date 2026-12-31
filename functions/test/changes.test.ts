@@ -4,6 +4,8 @@ import {
   addSession,
   ChangeError,
   createProject,
+  loadEvening,
+  setEveningOrder,
   updateFrames,
   updateProject,
   updateSession,
@@ -321,5 +323,53 @@ describe('capture order', () => {
     await expect(updateSession(store, 's1', { frameOrder: ['a', 'b', 'a'] })).rejects.toThrow(/once/)
     await expect(updateSession(store, 's1', { frameOrder: ['a', 'b', 'zzz'] })).rejects.toThrow(/zzz/)
     expect(store.writes).toBe(0)
+  })
+})
+
+describe('evening order across targets', () => {
+  // Two targets on one date, already arranged: a1, b1, a2, b2.
+  const seed = () =>
+    memoryStore({
+      ...catalog,
+      projects: [project(), project('capturing', { id: 'p2' })],
+      sessions: [session('a', 'planning'), session('b', 'planning', { projectId: 'p2' }), session('later', 'planning', { date: '2026-11-02' })],
+      frames: [
+        frame('a1', 'a', 'planning', { captureOrder: 1 }),
+        frame('b1', 'b', 'planning', { captureOrder: 2 }),
+        frame('a2', 'a', 'planning', { captureOrder: 3 }),
+        frame('b2', 'b', 'planning', { captureOrder: 4 }),
+        frame('l1', 'later', 'planning', { captureOrder: 1 }),
+      ],
+    })
+  const order = async (store: ReturnType<typeof memoryStore>, date = '2026-11-01') =>
+    (await loadEvening(store, date)).frames.sort((x, y) => x.captureOrder! - y.captureOrder!).map((f) => f.id)
+
+  it('saves one order for every target, and leaves other dates alone', async () => {
+    const store = seed()
+    await setEveningOrder(store, '2026-11-01', ['b1', 'a1', 'b2', 'a2'])
+    expect(await order(store)).toEqual(['b1', 'a1', 'b2', 'a2'])
+    expect(store.get<Frame>('frames', 'l1')?.captureOrder).toBe(1)
+  })
+
+  it('refuses a partial order, a batch from another date, an empty date or a bad one', async () => {
+    const store = seed()
+    await expect(setEveningOrder(store, '2026-11-01', ['a1', 'a2'])).rejects.toThrow(/in the evening. Missing: b1/)
+    await expect(setEveningOrder(store, '2026-11-01', ['a1', 'a2', 'b1', 'b2', 'l1'])).rejects.toThrow(/l1/)
+    await expect(setEveningOrder(store, '2026-12-25', ['a1'])).rejects.toThrow(/No sessions/)
+    await expect(setEveningOrder(store, 'tonight', ['a1'])).rejects.toThrow(/YYYY-MM-DD/)
+    expect(store.writes).toBe(0)
+  })
+
+  it("reorders one session without moving the other target's batches", async () => {
+    const store = seed()
+    await updateSession(store, 'a', { frameOrder: ['a2', 'a1'] })
+    expect(await order(store)).toEqual(['a2', 'b1', 'a1', 'b2'])
+  })
+
+  it('puts new batches, and a session moved to that date, after everything already there', async () => {
+    const store = seed()
+    const [added] = await addFrames(store, 'a', [{ frameType: 'bias', count: 5, exposureSeconds: 0 }])
+    await updateSession(store, 'later', { date: '2026-11-01' })
+    expect(await order(store)).toEqual(['a1', 'b1', 'a2', 'b2', added.id, 'l1'])
   })
 })

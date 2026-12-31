@@ -4,7 +4,8 @@ import { bulkPut, putDoc, useCollection, useDocument } from '../firebase/firesto
 import { newId, nowIso } from '../lib/ids'
 import { today } from '../lib/format'
 import { sortFilters } from '../lib/filters'
-import { hasSavedOrder, placeAtEnd } from '../lib/captureOrder'
+import { hasSavedOrder, placeAfterEvening, placeAtEnd } from '../lib/captureOrder'
+import { useEvening } from '../lib/useEvening'
 import { flatDarkFor } from '../lib/flatDarks'
 import { useKnownLocations } from '../lib/locations'
 import {
@@ -36,6 +37,7 @@ export function CopySession() {
   const knownLocations = useKnownLocations()
 
   const [date, setDate] = useState(today())
+  const evening = useEvening(date)
   const [location, setLocation] = useState('')
   const [filePath, setFilePath] = useState('')
   const [notes, setNotes] = useState('')
@@ -58,7 +60,7 @@ export function CopySession() {
     setLoaded(true)
   }
 
-  if (!source || !sourceFrames || !filtersRaw || !projectId || !catalog || !gearIds) return null
+  if (!source || !sourceFrames || !filtersRaw || !projectId || !catalog || !gearIds || !evening) return null
 
   const frames = sourceFrames
   const filters = sortFilters(filtersRaw)
@@ -156,12 +158,14 @@ export function CopySession() {
     })
 
     // The new session is shot in the same order. Flats the source didn't have
-    // go at the end.
+    // go at the end, and the whole session goes after any other target already
+    // on that evening.
     const batches = [...copied, ...flats, ...flatDarks]
     const placed = batches.filter((f) => f.captureOrder !== undefined)
     const unplaced = batches.filter((f) => f.captureOrder === undefined)
-    const all = hasSavedOrder(batches) ? [...placed, ...placeAtEnd(placed, unplaced)] : batches
-    if (all.length > 0) await bulkPut<Frame>('frames', all)
+    const all = hasSavedOrder(batches) ? [...placed, ...placeAtEnd(placed, unplaced, [])] : batches
+    const moved = new Map(placeAfterEvening(all, evening!.frames, nowIso()).map((f) => [f.id, f]))
+    if (all.length > 0) await bulkPut<Frame>('frames', all.map((f) => moved.get(f.id) ?? f))
 
     navigate(`/projects/${projectId}/sessions/${newSession.id}`)
   }

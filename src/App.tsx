@@ -12,6 +12,7 @@ import { SessionForm } from './pages/SessionForm'
 import { SessionDetail } from './pages/SessionDetail'
 import { CopySession } from './pages/CopySession'
 import { FrameForm } from './pages/FrameForm'
+import { EveningPage } from './pages/EveningPage'
 import { Settings } from './pages/Settings'
 import { StarfrontStatus } from './pages/StarfrontStatus'
 import { useAuthUser } from './firebase/auth'
@@ -59,6 +60,7 @@ function App() {
             path="/projects/:projectId/sessions/:sessionId/frames/:frameId"
             element={<FrameForm />}
           />
+          <Route path="/evening/:date" element={<EveningPage />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/starfront" element={<StarfrontStatus />} />
         </Route>
