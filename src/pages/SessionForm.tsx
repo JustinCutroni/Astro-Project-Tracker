@@ -9,6 +9,9 @@ import { rollUpProject } from '../lib/statusSync'
 import { deleteSessions } from '../lib/deleteRecords'
 import { useKnownLocations } from '../lib/locations'
 import { today } from '../lib/format'
+import { placeAfterEvening } from '../lib/captureOrder'
+import { framesOfOthers } from '../lib/evening'
+import { useEvening } from '../lib/useEvening'
 import {
   buildSessionGear,
   defaultGearIds,
@@ -34,6 +37,7 @@ export function SessionForm() {
   const knownLocations = useKnownLocations()
 
   const [date, setDate] = useState(today())
+  const evening = useEvening(date)
   const [location, setLocation] = useState('')
   const [status, setStatus] = useState<Status>('planning')
   const [filePath, setFilePath] = useState('')
@@ -65,7 +69,7 @@ export function SessionForm() {
   }
 
   if (isEdit && !existing) return null
-  if (!projectId || !catalog || !gearIds || !sessionFrames) return null
+  if (!projectId || !catalog || !gearIds || !sessionFrames || !evening) return null
 
   const originalFilterIds = existing ? idsFromGear(existing.gear).filterIds : []
   const usedFilterIds = sessionFrames.map((f) => f.filterId)
@@ -116,6 +120,13 @@ export function SessionForm() {
       // cascadeStatus).
       const cascading = sessionFrames!.map((f) => frameChanges.get(f.id) ?? f)
       for (const f of cascadeStatus(cascading, existing.status, status)) frameChanges.set(f.id, f)
+
+      // On a new date, its batches go after any other target's that evening.
+      if (date !== existing.date) {
+        const latest = sessionFrames!.map((f) => frameChanges.get(f.id) ?? f)
+        const others = framesOfOthers(evening!, existing.id)
+        for (const f of placeAfterEvening(latest, others, nowIso())) frameChanges.set(f.id, f)
+      }
 
       if (frameChanges.size > 0) await bulkPut<Frame>('frames', [...frameChanges.values()])
 

@@ -48,19 +48,40 @@ export function parseGoalHours(goalHours: string | undefined): number | undefine
 // Uses the local date, not toISOString (UTC), which flips to tomorrow in the
 // evening for anyone west of Greenwich.
 export function today(): string {
-  const now = new Date()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  return `${now.getFullYear()}-${month}-${day}`
+  return bareDate(new Date())
 }
 
-// A short, human label for a session date relative to today - "Tonight"
+function bareDate(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${String(date.getFullYear()).padStart(4, '0')}-${month}-${day}`
+}
+
+// True for a real calendar date written "YYYY-MM-DD" (not "2027-02-30").
+export function isBareDate(value: string | undefined): value is string {
+  return value !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(value) && bareDate(parseDate(value)) === value
+}
+
+export function addDays(dateIso: string, days: number): string {
+  const date = parseDate(dateIso)
+  date.setDate(date.getDate() + days)
+  return bareDate(date)
+}
+
+// The date of the evening "tonight" means right now. A session is dated by the
+// evening it starts, so until noon that's still last night's if it had one.
+export function tonightDate(sessionDates: string[], now: Date = new Date()): string {
+  const date = bareDate(now)
+  const lastNight = addDays(date, -1)
+  return now.getHours() < 12 && sessionDates.includes(lastNight) ? lastNight : date
+}
+
+// A short, human label for a session date relative to tonight's - "Tonight"
 // and "Tomorrow" read faster than a calendar date for the sessions someone
 // actually needs to act on soon; anything further out just shows the date.
-export function relativeDayLabel(dateIso: string): string {
-  const daysUntil = -daysSince(dateIso)
-  if (daysUntil === 0) return 'Tonight'
-  if (daysUntil === 1) return 'Tomorrow'
+export function relativeDayLabel(dateIso: string, tonight: string): string {
+  if (dateIso === tonight) return 'Tonight'
+  if (dateIso === addDays(tonight, 1)) return 'Tomorrow'
   return formatDate(dateIso)
 }
 

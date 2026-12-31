@@ -1046,6 +1046,34 @@ a.list-item {
   margin-left: 0.5rem;
 }
 
+/* Marks where a list covering several targets changes target. */
+.data-table .heading-row,
+.data-table .heading-row:hover {
+  background: var(--bg);
+  cursor: default;
+}
+
+.data-table .heading-row th {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.data-table .heading-row a {
+  color: var(--ink);
+}
+
+.evening-link {
+  margin-top: 0.5rem;
+}
+
+.evening-dates {
+  margin-bottom: 1.25rem;
+}
+
+.evening-dates .form-field {
+  margin-bottom: 0;
+}
+
 .data-table tbody tr.selected,
 .data-table tbody tr.selected:hover {
   background: var(--accent-soft);

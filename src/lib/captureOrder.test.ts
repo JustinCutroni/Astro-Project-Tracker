@@ -3,8 +3,10 @@ import {
   capturePositions,
   hasSavedOrder,
   moveBatch,
+  placeAfterEvening,
   placeAtEnd,
   renumber,
+  renumberSession,
   sortByCaptureOrder,
   sortByFilter,
   sortByType,
@@ -55,26 +57,48 @@ describe('capturePositions', () => {
 describe('moveBatch', () => {
   const ordered = [frame('a', 'light', 'h', 1), frame('b', 'light', 'o', 2), frame('c', 'flat', 'h', 3)]
 
-  it('swaps neighbours and changes nothing else', () => {
-    const changed = moveBatch(ordered, 'c', -1, NOW)
-    expect(changed.map((f) => [f.id, f.captureOrder, f.updatedAt])).toEqual([['c', 2, NOW], ['b', 3, NOW]])
+  it('swaps a batch with its neighbour', () => {
+    expect(ids(moveBatch(ordered, 'c', -1))).toEqual(['a', 'c', 'b'])
+    expect(ids(moveBatch(ordered, 'a', 1))).toEqual(['b', 'a', 'c'])
   })
 
-  it('does nothing past either end or for an unknown batch', () => {
-    expect(moveBatch(ordered, 'a', -1, NOW)).toEqual([])
-    expect(moveBatch(ordered, 'c', 1, NOW)).toEqual([])
-    expect(moveBatch(ordered, 'x', 1, NOW)).toEqual([])
-  })
-
-  it('numbers the whole session on the first move', () => {
-    const changed = moveBatch([frame('a', 'light'), frame('b', 'flat')], 'b', -1, NOW)
-    expect(changed.map((f) => [f.id, f.captureOrder])).toEqual([['b', 1], ['a', 2]])
+  it('moves nothing past either end or for an unknown batch', () => {
+    expect(moveBatch(ordered, 'a', -1)).toEqual([])
+    expect(moveBatch(ordered, 'c', 1)).toEqual([])
+    expect(moveBatch(ordered, 'x', 1)).toEqual([])
   })
 })
 
+const places = (frames: Frame[]) => frames.map((f) => [f.id, f.captureOrder])
+
 describe('renumber', () => {
-  it('returns only batches whose number changed', () => {
-    expect(ids(renumber([frame('a', 'light', 'h', 1), frame('b', 'flat', 'h', 5)], NOW))).toEqual(['b'])
+  it('numbers the list and returns only batches whose number changed', () => {
+    const changed = renumber([frame('a', 'light', 'h', 1), frame('b', 'flat', 'h', 5), frame('c', 'flat', 'o')], NOW)
+    expect(changed.map((f) => [f.id, f.captureOrder, f.updatedAt])).toEqual([['b', 2, NOW], ['c', 3, NOW]])
+  })
+})
+
+describe('renumberSession', () => {
+  const others = [frame('x', 'light', 'h', 2), frame('y', 'flat', 'h', 5)]
+
+  it("trades the places the session already holds, leaving the evening's other targets where they are", () => {
+    const changed = renumberSession([frame('b', 'flat', 'h', 4), frame('a', 'light', 'h', 1), frame('c', 'bias', undefined, 9)], others, NOW)
+    expect(places(changed)).toEqual([['b', 1], ['a', 4]])
+  })
+
+  it('numbers the whole session on the first move, after any other target that evening', () => {
+    const unsaved = [frame('b', 'flat'), frame('a', 'light')]
+    expect(places(renumberSession(unsaved, [], NOW))).toEqual([['b', 1], ['a', 2]])
+    expect(places(renumberSession(unsaved, others, NOW))).toEqual([['b', 6], ['a', 7]])
+  })
+
+  it('repairs repeated or damaged numbers', () => {
+    const damaged = [frame('b', 'flat', 'h', 1), frame('a', 'light', 'h', 1), frame('c', 'light', 'o', NaN)]
+    expect(places(renumberSession(damaged, [], NOW))).toEqual([['a', 2], ['c', 3]])
+  })
+
+  it('changes nothing when nothing moved', () => {
+    expect(renumberSession([], others, NOW)).toEqual([])
   })
 })
 
@@ -82,11 +106,29 @@ describe('placeAtEnd', () => {
   const added = [frame('x', 'flat', 'h'), frame('y', 'flat-dark', 'h')]
 
   it('starts at 1 in an empty session and carries on from the highest number', () => {
-    expect(placeAtEnd([], added).map((f) => f.captureOrder)).toEqual([1, 2])
-    expect(placeAtEnd([frame('a', 'light', 'h', 7)], added).map((f) => f.captureOrder)).toEqual([8, 9])
+    expect(placeAtEnd([], added, []).map((f) => f.captureOrder)).toEqual([1, 2])
+    expect(placeAtEnd([frame('a', 'light', 'h', 7)], added, []).map((f) => f.captureOrder)).toEqual([8, 9])
+  })
+
+  it('goes after the other targets that evening', () => {
+    const others = [frame('o', 'light', 'h', 7)]
+    expect(placeAtEnd([], added, others).map((f) => f.captureOrder)).toEqual([8, 9])
+    expect(placeAtEnd([frame('a', 'light', 'h', 3)], added, others).map((f) => f.captureOrder)).toEqual([8, 9])
   })
 
   it('leaves a session with no saved order without one', () => {
-    expect(hasSavedOrder(placeAtEnd([frame('a', 'light')], added))).toBe(false)
+    expect(hasSavedOrder(placeAtEnd([frame('a', 'light')], added, [frame('o', 'light', 'h', 7)]))).toBe(false)
+  })
+})
+
+describe('placeAfterEvening', () => {
+  const arriving = [frame('b', 'flat', 'h', 4), frame('a', 'light', 'h', 1), frame('c', 'bias')]
+
+  it("keeps the session's order, after the targets already there", () => {
+    expect(places(placeAfterEvening(arriving, [frame('o', 'light', 'h', 6)], NOW))).toEqual([['a', 7], ['b', 8]])
+  })
+
+  it('changes nothing when no other target has a place that evening', () => {
+    expect(placeAfterEvening(arriving, [frame('o', 'light', 'h')], NOW)).toEqual([])
   })
 })

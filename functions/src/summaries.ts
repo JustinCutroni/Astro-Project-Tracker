@@ -1,5 +1,6 @@
 import { frameFilterName } from '../../src/lib/gear'
 import { capturePositions, sortByCaptureOrder } from '../../src/lib/captureOrder'
+import { hasEveningOrder, sortEvening, type Evening } from '../../src/lib/evening'
 import { projectName, projectStats } from '../../src/lib/projectGroups'
 import { projectInspiration } from '../../src/lib/projectInspiration'
 import type { Camera, FilterDef, Frame, Location, Mount, Project, Session, Telescope } from '../../src/types/models'
@@ -102,6 +103,29 @@ export function projectDetail(
     astrobinUrl: project.astrobinUrl,
     capturedHoursByFilter: capturedHoursByFilter(ownFrames, filters),
     sessions: own.map((s) => sessionDetail(s, ownFrames, filters)),
+  }
+}
+
+// One evening across every target, as a single running list.
+export function eveningDetail(date: string, evening: Evening, projects: Project[], filters: FilterDef[]) {
+  return {
+    date,
+    orderSaved: hasEveningOrder(evening),
+    sessions: evening.sessions.map((s) => {
+      const project = projects.find((p) => p.id === s.projectId)
+      return {
+        id: s.id,
+        projectId: s.projectId,
+        project: project ? projectName(project) : undefined,
+        location: s.location,
+        status: s.status,
+        notes: s.notes,
+      }
+    }),
+    frameBatches: sortEvening(evening, filters).map((f, i) => ({
+      sessionId: f.sessionId,
+      ...frameDetail(f, filters, Number.isFinite(f.captureOrder) ? i + 1 : undefined),
+    })),
   }
 }
 

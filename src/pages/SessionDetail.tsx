@@ -14,7 +14,9 @@ import { FrameTable } from '../components/FrameTable'
 import { SelectionBar } from '../components/TableSelection'
 import { deleteFrames } from '../lib/deleteRecords'
 import { deleteFramesPrompt } from '../lib/deletePrompts'
-import { capturePositions, hasSavedOrder, moveBatch, sortByCaptureOrder, sortByFilter, sortByType } from '../lib/captureOrder'
+import { capturePositions, hasSavedOrder, moveBatch, renumberSession, sortByCaptureOrder, sortByFilter, sortByType } from '../lib/captureOrder'
+import { framesOfOthers } from '../lib/evening'
+import { useEvening } from '../lib/useEvening'
 import { nowIso } from '../lib/ids'
 import { allSelected, selectedAmong, toggleAll, toggleId } from '../lib/selection'
 import {
@@ -41,6 +43,7 @@ export function SessionDetail() {
   const project = useDocument<Project>('projects', projectId)
   const logs = useCollection<SessionLog>('sessionLogs', { field: 'sessionId', value: sessionId })
   const catalog = useGearCatalog()
+  const evening = useEvening(session?.date)
 
   const [typeFilter, setTypeFilter] = useState<FrameType | 'all'>('all')
   const [filterIdFilter, setFilterIdFilter] = useState<string>('all')
@@ -53,7 +56,7 @@ export function SessionDetail() {
   // While reordering, every batch is listed in capture order with move buttons.
   const [reordering, setReordering] = useState(false)
 
-  if (!session || !frames || !filtersRaw || !projectId) return null
+  if (!session || !frames || !filtersRaw || !projectId || !evening) return null
   const filters = sortFilters(filtersRaw)
 
   const gear = session.gear
@@ -64,6 +67,7 @@ export function SessionDetail() {
   )
 
   const minutes = integrationMinutesForFrames(frames)
+  const othersThatEvening = framesOfOthers(evening, session.id)
 
   async function handleStatusChange(to: Status) {
     if (!session || to === session.status) return
@@ -118,7 +122,7 @@ export function SessionDetail() {
   }
 
   async function handleMove(id: string, step: -1 | 1) {
-    await bulkPut<Frame>('frames', moveBatch(orderedFrames, id, step, nowIso()))
+    await bulkPut<Frame>('frames', renumberSession(moveBatch(orderedFrames, id, step), othersThatEvening, nowIso()))
   }
 
   async function handleDeleteSelected() {
@@ -142,6 +146,11 @@ export function SessionDetail() {
         <div>
           <h2>{formatDate(session.date)}</h2>
           {session.location && <div className="muted">{session.location}</div>}
+          {evening.sessions.length > 1 && (
+            <Link to={`/evening/${session.date}`} className="btn btn-sm evening-link">
+              See the whole evening ({evening.sessions.length} sessions)
+            </Link>
+          )}
         </div>
       </div>
 
